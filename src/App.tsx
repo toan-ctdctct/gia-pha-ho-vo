@@ -66,10 +66,12 @@ import { encodeWifeOrder, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE, wive
 import { daysLeftLabel, upcomingAnniversaries } from './utils/lunar';
 import { membersForTree } from './utils/printVisibility';
 import { assetUrl } from './utils/assetUrl';
+import { CoAdminsModal } from './components/admin/CoAdminsModal';
 
 export function App() {
   const store = useGenealogyStore();
   const [intakeInboxOpen, setIntakeInboxOpen] = useState(false);
+  const [coAdminsModalOpen, setCoAdminsModalOpen] = useState(false);
   const cloud = useCloudGenealogy({
     members: store.members,
     settings: store.settings,
@@ -672,6 +674,17 @@ export function App() {
                   Phiếu ({cloud.pendingSubmissionCount})
                 </button>
               )}
+              {cloud.isPrimaryAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setCoAdminsModalOpen(true)}
+                  className="px-2.5 py-1 rounded-lg font-bold inline-flex items-center gap-1 bg-white/10 text-amber-100 hover:bg-white/20 transition cursor-pointer"
+                  title="Thêm hoặc gỡ địa chỉ Gmail đồng quản trị"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  Đồng quản trị ({cloud.coAdmins.length})
+                </button>
+              )}
             </div>
           )}
 
@@ -1049,6 +1062,16 @@ export function App() {
                 >
                   <CloudUpload className="w-3.5 h-3.5" /> Đẩy lên cả họ
                 </button>
+                {cloud.isPrimaryAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setCoAdminsModalOpen(true)}
+                    className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-100 font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                    title="Thêm hoặc gỡ địa chỉ Gmail đồng quản trị"
+                  >
+                    <Users className="w-3.5 h-3.5" /> Đồng quản trị ({cloud.coAdmins.length})
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -1670,6 +1693,13 @@ export function App() {
               const fresh = store.members.find((m) => m.id === updated.id) ?? updated;
               jumpAndFocusMember(fresh, true);
             }}
+          />
+          <CoAdminsModal
+            open={coAdminsModalOpen}
+            coAdmins={cloud.coAdmins}
+            onClose={() => setCoAdminsModalOpen(false)}
+            onAddCoAdmin={cloud.handleAddCoAdmin}
+            onRemoveCoAdmin={cloud.handleRemoveCoAdmin}
           />
         </>
       )}

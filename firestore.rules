@@ -4,13 +4,13 @@ rules_version = '2';
 // - Collection family_state (ID: "main") -> fields: membersJson: string (req, <=900000), memberCount: number (req, >=0), ten_ho: string (opt, <=60), cau_doi_trai: string (opt, <=200), cau_doi_phai: string (opt, <=200), updatedAt: string (req, <=40), updatedBy: string (req, <=150)
 // - Collection announcements (ID: auto) -> fields: type: string (req, in ['moi_sinh','moi_mat','tin_ho']), title: string (req, <=160), content: string (req, <=2000), familyName: string (opt, <=120), eventDate: string (opt, <=60), createdAt: string (req, <=40), createdBy: string (req, <=150)
 // - Collection intake_submissions (ID: auto) -> fields: ownerId: string (req, immutable, == auth.uid on create), ownerEmail: string (opt, <=254), status: string (req, 'pending' on create, in ['pending','approved','rejected']), nguoiKhai: string (opt, <=120), sdtNguoiKhai: string (opt, <=40), hoTenChuHo: string (req, <=120), tenBo: string (opt, <=120), summaryText: string (req, <=15000), payloadJson: string (req, <=100000), photosJson: string (opt, <=550000), photoCount: number (req, 0..6), createdAt: string (req, immutable, <=40), reviewedAt: string (opt, <=40), reviewedBy: string (opt, <=150), reviewNote: string (opt, <=500)
-// - Collection admins (ID: user uid) -> fields: email: string (req, <=254), displayName: string (req, <=120), addedAt: string (req, <=40), addedBy: string (req, <=254)
+// - Collection admins (ID: lowercase email) -> fields: email: string (req, <=254), displayName: string (req, <=120), addedAt: string (req, <=40), addedBy: string (req, <=254)
 //
 // Access Matrix:
 // - family_state: get/list: public (shared clan genealogy tree explicitly requested); create/update/delete: admin only
 // - announcements: get/list: public (shared clan news explicitly requested); create/update/delete: admin only
 // - intake_submissions: get/list: admin OR owner (ownerId == auth.uid); create: authenticated user (ownerId == auth.uid, status == 'pending'); update: admin only (ownerId & createdAt immutable); delete: admin OR owner while status == 'pending'
-// - admins: get: primary admin OR self (uid == auth.uid); list/create/update/delete: primary admin only
+// - admins: get: primary admin OR self (verified email == docId); list/create/update/delete: primary admin only
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -26,7 +26,10 @@ service cloud.firestore {
 
     function isAdmin() {
       return isPrimaryAdmin()
-        || (isAuthenticated() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+        || (isAuthenticated()
+            && request.auth.token.email_verified == true
+            && request.auth.token.email != null
+            && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())));
     }
 
     function hasRequiredFields(data, fields) {
@@ -141,10 +144,16 @@ service cloud.firestore {
         || (isAuthenticated() && resource.data.ownerId == request.auth.uid && resource.data.status == 'pending');
     }
 
-    match /admins/{adminUid} {
-      allow get: if isPrimaryAdmin() || (isAuthenticated() && request.auth.uid == adminUid);
+    match /admins/{adminEmail} {
+      allow get: if isPrimaryAdmin()
+        || (isAuthenticated()
+            && request.auth.token.email_verified == true
+            && request.auth.token.email != null
+            && request.auth.token.email.lower() == adminEmail);
       allow list: if isPrimaryAdmin();
-      allow create, update: if isPrimaryAdmin() && isValidAdminUser(request.resource.data);
+      allow create, update: if isPrimaryAdmin()
+        && adminEmail == request.resource.data.email.lower()
+        && isValidAdminUser(request.resource.data);
       allow delete: if isPrimaryAdmin();
     }
 

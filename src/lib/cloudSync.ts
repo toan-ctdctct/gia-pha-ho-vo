@@ -111,20 +111,91 @@ export interface CloudFamilyState {
   updatedBy: string;
 }
 
-/** Kiểm tra tài khoản Google hiện tại có quyền Quản trị (Võ Song Toàn hoặc người được ủy quyền). */
+export interface CloudCoAdmin {
+  email: string;
+  displayName: string;
+  addedAt: string;
+  addedBy: string;
+}
+
+/** Kiểm tra có phải Chủ sở hữu chính (Võ Song Toàn) không. */
+export function isPrimaryAdminUser(user: User | null): boolean {
+  return Boolean(
+    user &&
+      user.email &&
+      user.emailVerified &&
+      user.email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase(),
+  );
+}
+
+/** Kiểm tra tài khoản Google hiện tại có quyền Quản trị (Võ Song Toàn hoặc Gmail đồng quản trị). */
 export async function checkIsCloudAdmin(user: User | null): Promise<boolean> {
-  if (!user) return false;
-  if (
-    user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() &&
-    user.emailVerified
-  ) {
-    return true;
-  }
+  if (!user || !user.email || !user.emailVerified) return false;
+  if (isPrimaryAdminUser(user)) return true;
   try {
-    const snap = await getDoc(doc(db, 'admins', user.uid));
+    const snap = await getDoc(doc(db, 'admins', user.email.toLowerCase()));
     return snap.exists();
   } catch {
     return false;
+  }
+}
+
+/** Lắng nghe danh sách Gmail đồng quản trị (chỉ Chủ sở hữu chính có quyền list). */
+export function subscribeCoAdmins(onData: (admins: CloudCoAdmin[]) => void): Unsubscribe {
+  const q = query(collection(db, 'admins'), orderBy('addedAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudCoAdmin[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          email: String(data.email ?? d.id).toLowerCase(),
+          displayName: String(data.displayName ?? ''),
+          addedAt: String(data.addedAt ?? ''),
+          addedBy: String(data.addedBy ?? ''),
+        };
+      });
+      onData(items);
+    },
+    (err) => {
+      handleFirestoreError(err, OperationType.LIST, 'admins');
+    },
+  );
+}
+
+/** Thêm hoặc cập nhật 1 Gmail đồng quản trị (chỉ Chủ sở hữu chính). */
+export async function addCoAdmin(input: {
+  email: string;
+  displayName: string;
+  addedBy: string;
+}): Promise<void> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(normalizedEmail)) {
+    throw new Error('Địa chỉ Gmail không hợp lệ.');
+  }
+  if (normalizedEmail === PRIMARY_ADMIN_EMAIL.toLowerCase()) {
+    throw new Error('Đây đã là tài khoản Chủ sở hữu chính.');
+  }
+  const cleanName = input.displayName.trim() || normalizedEmail.split('@')[0];
+  try {
+    await setDoc(doc(db, 'admins', normalizedEmail), {
+      email: normalizedEmail,
+      displayName: cleanName.slice(0, 120),
+      addedAt: new Date().toISOString(),
+      addedBy: input.addedBy.trim().toLowerCase(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `admins/${normalizedEmail}`);
+  }
+}
+
+/** Gỡ quyền đồng quản trị của 1 Gmail (chỉ Chủ sở hữu chính). */
+export async function removeCoAdmin(email: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  try {
+    await deleteDoc(doc(db, 'admins', normalizedEmail));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `admins/${normalizedEmail}`);
   }
 }
 

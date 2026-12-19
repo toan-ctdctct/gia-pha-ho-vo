@@ -8,18 +8,23 @@ import {
   signOutFirebase,
 } from '../lib/firebase';
 import {
+  addCoAdmin,
   buildMembersFromIntake,
   checkIsCloudAdmin,
   createAnnouncement,
+  isPrimaryAdminUser,
   publishFamilyState,
   removeAnnouncement,
+  removeCoAdmin,
   submitIntakeToCloud,
   subscribeAnnouncements,
+  subscribeCoAdmins,
   subscribeFamilyState,
   subscribeIntakeSubmissions,
   updateIntakeStatus,
   type AnnouncementType,
   type CloudAnnouncement,
+  type CloudCoAdmin,
   type CloudIntakeSubmission,
   type IntakeStructuredPayload,
 } from '../lib/cloudSync';
@@ -41,6 +46,8 @@ export function useCloudGenealogy({
 }: UseCloudGenealogyOptions) {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [isCloudAdmin, setIsCloudAdmin] = useState(false);
+  const [isPrimaryAdmin, setIsPrimaryAdmin] = useState(false);
+  const [coAdmins, setCoAdmins] = useState<CloudCoAdmin[]>([]);
   const [cloudConnected, setCloudConnected] = useState(false);
   const [announcements, setAnnouncements] = useState<CloudAnnouncement[]>([]);
   const [submissions, setSubmissions] = useState<CloudIntakeSubmission[]>([]);
@@ -50,20 +57,32 @@ export function useCloudGenealogy({
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     let unsubSubs: (() => void) | null = null;
+    let unsubCoAdmins: (() => void) | null = null;
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       unsubSubs?.();
       unsubSubs = null;
+      unsubCoAdmins?.();
+      unsubCoAdmins = null;
       setCloudUser(user);
       if (!user) {
         setIsCloudAdmin(false);
+        setIsPrimaryAdmin(false);
+        setCoAdmins([]);
         setSubmissions([]);
         prevPendingCountRef.current = null;
         return;
       }
-      const adminOk = await checkIsCloudAdmin(user);
+      const primaryOk = isPrimaryAdminUser(user);
+      const adminOk = primaryOk || (await checkIsCloudAdmin(user));
+      setIsPrimaryAdmin(primaryOk);
       setIsCloudAdmin(adminOk);
       if (adminOk) {
         setAdminRoleFromCloud(true);
+      }
+      if (primaryOk) {
+        unsubCoAdmins = subscribeCoAdmins((items) => setCoAdmins(items));
+      } else {
+        setCoAdmins([]);
       }
       unsubSubs = subscribeIntakeSubmissions(user, adminOk, (items) => {
         setSubmissions(items);
@@ -84,6 +103,7 @@ export function useCloudGenealogy({
     });
     return () => {
       unsubSubs?.();
+      unsubCoAdmins?.();
       unsubAuth();
     };
   }, [setAdminRoleFromCloud, showToast]);
@@ -256,11 +276,35 @@ export function useCloudGenealogy({
     [isCloudAdmin, showToast],
   );
 
+  const handleAddCoAdmin = useCallback(
+    async (email: string, displayName: string) => {
+      if (!isPrimaryAdmin || !cloudUser?.email) return;
+      await addCoAdmin({
+        email,
+        displayName,
+        addedBy: cloudUser.email,
+      });
+      showToast(`✅ Đã cấp quyền đồng quản trị cho ${email.trim().toLowerCase()}!`, 'success');
+    },
+    [cloudUser, isPrimaryAdmin, showToast],
+  );
+
+  const handleRemoveCoAdmin = useCallback(
+    async (email: string) => {
+      if (!isPrimaryAdmin) return;
+      await removeCoAdmin(email);
+      showToast(`Đã gỡ quyền đồng quản trị của ${email}.`, 'info');
+    },
+    [isPrimaryAdmin, showToast],
+  );
+
   const pendingSubmissionCount = submissions.filter((s) => s.status === 'pending').length;
 
   return {
     cloudUser,
     isCloudAdmin,
+    isPrimaryAdmin,
+    coAdmins,
     cloudConnected,
     announcements,
     submissions,
@@ -273,5 +317,7 @@ export function useCloudGenealogy({
     handleRejectSubmission,
     handleCreateAnnouncement,
     handleDeleteAnnouncement,
+    handleAddCoAdmin,
+    handleRemoveCoAdmin,
   };
 }
