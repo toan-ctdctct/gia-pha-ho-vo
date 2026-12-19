@@ -1,16 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Camera,
   Check,
   ClipboardList,
   Copy,
   Download,
+  ExternalLink,
   Link2,
   Plus,
   RotateCcw,
+  Share2,
   Trash2,
   X,
 } from 'lucide-react';
 import { triggerFileDownload } from '../../utils/csv';
+
+interface PhotoPick {
+  file: File;
+  previewUrl: string;
+  label: string;
+}
 
 interface SpouseEntry {
   hoTen: string;
@@ -19,6 +28,7 @@ interface SpouseEntry {
   namMat: string;
   ngayGioAm: string;
   ghiChu: string;
+  photo: PhotoPick | null;
 }
 
 interface ChildEntry {
@@ -28,6 +38,7 @@ interface ChildEntry {
   trangThai: 'con_song' | 'da_mat';
   ngayGioAm: string;
   voChongVaGhiChu: string;
+  photo: PhotoPick | null;
 }
 
 interface FamilyIntakeModalProps {
@@ -37,6 +48,11 @@ interface FamilyIntakeModalProps {
   showToast?: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
+const CONTACT_NAME = 'Võ Song Toàn';
+const CONTACT_FULL = 'Võ Song Toàn (con ông Võ Văn Hoàn)';
+const CONTACT_ZALO = '0983570785';
+const CONTACT_ZALO_URL = `https://zalo.me/${CONTACT_ZALO}`;
+
 const emptySpouse = (): SpouseEntry => ({
   hoTen: '',
   namSinh: '',
@@ -44,6 +60,7 @@ const emptySpouse = (): SpouseEntry => ({
   namMat: '',
   ngayGioAm: '',
   ghiChu: '',
+  photo: null,
 });
 
 const emptyChild = (): ChildEntry => ({
@@ -53,6 +70,7 @@ const emptyChild = (): ChildEntry => ({
   trangThai: 'con_song',
   ngayGioAm: '',
   voChongVaGhiChu: '',
+  photo: null,
 });
 
 async function copyTextSafe(text: string): Promise<boolean> {
@@ -80,6 +98,55 @@ async function copyTextSafe(text: string): Promise<boolean> {
   }
 }
 
+function PhotoUploadControl({
+  label,
+  photo,
+  onPick,
+  onRemove,
+}: {
+  label: string;
+  photo: PhotoPick | null;
+  onPick: (file: File) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-bold cursor-pointer">
+        <Camera className="w-3.5 h-3.5" />
+        {photo ? 'Đổi ảnh' : label}
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) onPick(f);
+          }}
+        />
+      </label>
+      {photo && (
+        <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-white border border-stone-200">
+          <img
+            src={photo.previewUrl}
+            alt={photo.label}
+            className="w-9 h-9 rounded object-cover border border-stone-200"
+          />
+          <span className="text-[11px] text-stone-600 max-w-[140px] truncate">{photo.file.name}</span>
+          <button
+            type="button"
+            onClick={onRemove}
+            className="p-1 text-rose-700 hover:bg-rose-50 rounded cursor-pointer"
+            title="Gỡ ảnh này"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
   open,
   tenHo = 'VÕ',
@@ -89,15 +156,22 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
   const [nguoiKhai, setNguoiKhai] = useState('');
   const [sdtNguoiKhai, setSdtNguoiKhai] = useState('');
 
-  // Kết nối nhánh
+  // 1. Kết nối nhánh (Bố đẻ & Mẹ đẻ kèm ngày tháng năm sinh/mất & ảnh)
   const [tenBo, setTenBo] = useState('');
+  const [boNgaySinh, setBoNgaySinh] = useState('');
+  const [boNgayMat, setBoNgayMat] = useState('');
+  const [boPhoto, setBoPhoto] = useState<PhotoPick | null>(null);
+
   const [tenMe, setTenMe] = useState('');
+  const [meNgaySinh, setMeNgaySinh] = useState('');
+  const [meNgayMat, setMeNgayMat] = useState('');
+  const [mePhoto, setMePhoto] = useState<PhotoPick | null>(null);
+
   const [doiThu, setDoiThu] = useState('');
   const [chiNhanh, setChiNhanh] = useState('');
 
-  // Chủ hộ
+  // 2. Chủ hộ (đã bỏ Biệt danh / Tên gọi ở nhà, thêm Ảnh)
   const [hoTen, setHoTen] = useState('');
-  const [bietDanh, setBietDanh] = useState('');
   const [gioiTinh, setGioiTinh] = useState<'Nam' | 'Nữ'>('Nam');
   const [trangThai, setTrangThai] = useState<'con_song' | 'da_mat'>('con_song');
   const [namSinh, setNamSinh] = useState('');
@@ -106,8 +180,9 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
   const [noiAnTang, setNoiAnTang] = useState('');
   const [ngheNghiep, setNgheNghiep] = useState('');
   const [diaChi, setDiaChi] = useState('');
+  const [chuHoPhoto, setChuHoPhoto] = useState<PhotoPick | null>(null);
 
-  // Vợ/chồng và các con
+  // 3 & 4. Vợ/chồng và các con (mỗi người đều có thể chọn ảnh)
   const [spouses, setSpouses] = useState<SpouseEntry[]>([emptySpouse()]);
   const [children, setChildren] = useState<ChildEntry[]>([emptyChild(), emptyChild()]);
   const [ghiChuChung, setGhiChuChung] = useState('');
@@ -118,9 +193,30 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
 
   const clanName = tenHo.trim() ? `HỌ ${tenHo.trim().toLocaleUpperCase('vi-VN')}` : 'DÒNG TỘC';
 
+  const makePhotoPick = (file: File, label: string): PhotoPick => ({
+    file,
+    previewUrl: URL.createObjectURL(file),
+    label,
+  });
+
+  const allPhotos = useMemo(() => {
+    const list: PhotoPick[] = [];
+    if (boPhoto) list.push(boPhoto);
+    if (mePhoto) list.push(mePhoto);
+    if (chuHoPhoto) list.push(chuHoPhoto);
+    spouses.forEach((s) => {
+      if (s.photo) list.push(s.photo);
+    });
+    children.forEach((c) => {
+      if (c.photo) list.push(c.photo);
+    });
+    return list;
+  }, [boPhoto, mePhoto, chuHoPhoto, spouses, children]);
+
   const summaryText = useMemo(() => {
     const lines: string[] = [
       `📋 PHIẾU KHAI THÔNG TIN GIA PHẢ ${clanName}`,
+      `Gửi cho: ${CONTACT_FULL} — Zalo: ${CONTACT_ZALO}`,
       `Ngày khai: ${new Date().toLocaleDateString('vi-VN')}`,
     ];
     if (nguoiKhai.trim() || sdtNguoiKhai.trim()) {
@@ -130,58 +226,82 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
     }
 
     lines.push('', '1. KẾT NỐI DÒNG HỌ:');
-    lines.push(`- Bố đẻ: ${tenBo.trim() || '—'}`);
-    lines.push(`- Mẹ đẻ: ${tenMe.trim() || '—'}`);
+    const boParts = [
+      tenBo.trim() || '—',
+      boNgaySinh.trim() ? `Sinh: ${boNgaySinh.trim()}` : '',
+      boNgayMat.trim() ? `Mất: ${boNgayMat.trim()}` : '',
+      boPhoto ? `[Có ảnh: ${boPhoto.file.name}]` : '',
+    ].filter(Boolean);
+    lines.push(`- Bố đẻ chủ hộ: ${boParts.join(' | ')}`);
+
+    const meParts = [
+      tenMe.trim() || '—',
+      meNgaySinh.trim() ? `Sinh: ${meNgaySinh.trim()}` : '',
+      meNgayMat.trim() ? `Mất: ${meNgayMat.trim()}` : '',
+      mePhoto ? `[Có ảnh: ${mePhoto.file.name}]` : '',
+    ].filter(Boolean);
+    lines.push(`- Mẹ đẻ chủ hộ: ${meParts.join(' | ')}`);
+
     if (doiThu.trim()) lines.push(`- Đời thứ: ${doiThu.trim()}`);
     if (chiNhanh.trim()) lines.push(`- Chi / Nhánh: ${chiNhanh.trim()}`);
 
     lines.push('', '2. CHỦ HỘ (NGƯỜI TRONG HỌ):');
     lines.push(
-      `- Họ và tên: ${hoTen.trim() || '—'}${bietDanh.trim() ? ` (Tên gọi khác: ${bietDanh.trim()})` : ''}`
+      `- Họ và tên: ${hoTen.trim() || '—'}${chuHoPhoto ? ` [Có ảnh: ${chuHoPhoto.file.name}]` : ''}`
     );
     lines.push(`- Giới tính: ${gioiTinh} | Trạng thái: ${trangThai === 'con_song' ? 'Còn sống' : 'Đã mất'}`);
-    if (namSinh.trim()) lines.push(`- Năm sinh: ${namSinh.trim()}`);
+    if (namSinh.trim()) lines.push(`- Ngày tháng năm sinh: ${namSinh.trim()}`);
     if (trangThai === 'da_mat') {
-      if (namMat.trim()) lines.push(`- Năm mất: ${namMat.trim()}`);
+      if (namMat.trim()) lines.push(`- Ngày tháng năm mất: ${namMat.trim()}`);
       if (ngayGioAm.trim()) lines.push(`- Ngày giỗ Âm lịch: ${ngayGioAm.trim()}`);
       if (noiAnTang.trim()) lines.push(`- Nơi an táng: ${noiAnTang.trim()}`);
     }
     if (ngheNghiep.trim()) lines.push(`- Nghề nghiệp / Học vị: ${ngheNghiep.trim()}`);
     if (diaChi.trim()) lines.push(`- Địa chỉ / Nơi ở: ${diaChi.trim()}`);
 
-    const validSpouses = spouses.filter((s) => s.hoTen.trim());
+    const validSpouses = spouses.filter((s) => s.hoTen.trim() || s.photo);
     lines.push('', `3. VỢ / CHỒNG (${validSpouses.length}):`);
     if (validSpouses.length === 0) {
       lines.push('- Chưa ghi / Chưa lập gia đình');
     } else {
       validSpouses.forEach((s, idx) => {
         const parts = [
-          `${idx + 1}. ${s.hoTen.trim()}`,
-          s.namSinh.trim() ? `SN ${s.namSinh.trim()}` : '',
+          `${idx + 1}. ${s.hoTen.trim() || '—'}`,
+          s.namSinh.trim() ? `Sinh: ${s.namSinh.trim()}` : '',
           s.trangThai === 'da_mat' ? 'Đã mất' : 'Còn sống',
-          s.trangThai === 'da_mat' && s.namMat.trim() ? `Mất ${s.namMat.trim()}` : '',
+          s.trangThai === 'da_mat' && s.namMat.trim() ? `Mất: ${s.namMat.trim()}` : '',
           s.trangThai === 'da_mat' && s.ngayGioAm.trim() ? `Giỗ ${s.ngayGioAm.trim()} ÂL` : '',
           s.ghiChu.trim() ? `(${s.ghiChu.trim()})` : '',
+          s.photo ? `[Có ảnh: ${s.photo.file.name}]` : '',
         ].filter(Boolean);
         lines.push(`- ${parts.join(' | ')}`);
       });
     }
 
-    const validChildren = children.filter((c) => c.hoTen.trim());
+    const validChildren = children.filter((c) => c.hoTen.trim() || c.photo);
     lines.push('', `4. CÁC CON TỪ LỚN ĐẾN BÉ (${validChildren.length}):`);
     if (validChildren.length === 0) {
       lines.push('- Chưa ghi');
     } else {
       validChildren.forEach((c, idx) => {
         const parts = [
-          `Con thứ ${idx + 1}: ${c.hoTen.trim()} (${c.gioiTinh})`,
-          c.namSinh.trim() ? `SN ${c.namSinh.trim()}` : '',
+          `Con thứ ${idx + 1}: ${c.hoTen.trim() || '—'} (${c.gioiTinh})`,
+          c.namSinh.trim() ? `Sinh: ${c.namSinh.trim()}` : '',
           c.trangThai === 'da_mat' ? 'Đã mất' : 'Còn sống',
           c.trangThai === 'da_mat' && c.ngayGioAm.trim() ? `Giỗ ${c.ngayGioAm.trim()} ÂL` : '',
           c.voChongVaGhiChu.trim() ? `— ${c.voChongVaGhiChu.trim()}` : '',
+          c.photo ? `[Có ảnh: ${c.photo.file.name}]` : '',
         ].filter(Boolean);
         lines.push(`- ${parts.join(' | ')}`);
       });
+    }
+
+    if (allPhotos.length > 0) {
+      lines.push(
+        '',
+        `📷 ẢNH ĐÍNH KÈM (${allPhotos.length} ảnh — gửi kèm qua Zalo ${CONTACT_ZALO}):`,
+        ...allPhotos.map((p, i) => `  ${i + 1}. ${p.label}: ${p.file.name}`)
+      );
     }
 
     if (ghiChuChung.trim()) {
@@ -190,15 +310,22 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
 
     return lines.join('\n');
   }, [
-    bietDanh,
+    allPhotos,
+    boNgayMat,
+    boNgaySinh,
+    boPhoto,
     chiNhanh,
     children,
+    chuHoPhoto,
     clanName,
     diaChi,
     doiThu,
     ghiChuChung,
     gioiTinh,
     hoTen,
+    meNgayMat,
+    meNgaySinh,
+    mePhoto,
     namMat,
     namSinh,
     ngayGioAm,
@@ -214,6 +341,11 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
 
   if (!open) return null;
 
+  const canShareFiles =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function';
+
   const handleCopy = async () => {
     if (!hoTen.trim()) {
       showToast?.('Vui lòng điền ít nhất "Họ và tên Chủ hộ" trước khi sao chép.', 'error');
@@ -222,11 +354,42 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
     const ok = await copyTextSafe(summaryText);
     if (ok) {
       setCopied(true);
-      showToast?.('Đã sao chép phiếu khai! Mở Zalo và bấm Dán gửi cho trưởng họ.', 'success');
-      window.setTimeout(() => setCopied(false), 3000);
+      showToast?.(
+        allPhotos.length > 0
+          ? `Đã sao chép! Sang Zalo gửi cho ${CONTACT_NAME} (${CONTACT_ZALO}) và gửi kèm ${allPhotos.length} ảnh đã chọn.`
+          : `Đã sao chép! Sang Zalo gửi cho ${CONTACT_NAME} (${CONTACT_ZALO}).`,
+        'success'
+      );
+      window.setTimeout(() => setCopied(false), 3500);
     } else {
       setShowPreview(true);
-      showToast?.('Hãy bấm giữ khung xem trước để sao chép gửi Zalo.', 'info');
+      showToast?.('Hãy bấm giữ khung xem trước để sao chép rồi gửi Zalo.', 'info');
+    }
+  };
+
+  const handleShareWithPhotos = async () => {
+    if (!hoTen.trim()) {
+      showToast?.('Vui lòng điền ít nhất "Họ và tên Chủ hộ" trước khi chia sẻ.', 'error');
+      return;
+    }
+    try {
+      const files = allPhotos.map((p) => p.file);
+      if (files.length > 0 && navigator.canShare?.({ files })) {
+        await navigator.share({
+          title: `Phiếu gia phả ${clanName} — ${hoTen.trim()}`,
+          text: summaryText,
+          files,
+        });
+        showToast?.('Đã mở bảng chia sẻ kèm ảnh — chọn Zalo và gửi cho Võ Song Toàn!', 'success');
+      } else {
+        await navigator.share({
+          title: `Phiếu gia phả ${clanName} — ${hoTen.trim()}`,
+          text: summaryText,
+        });
+      }
+    } catch {
+      // Người dùng hủy bảng chia sẻ hoặc trình duyệt không cho chia sẻ nhiều file
+      await handleCopy();
     }
   };
 
@@ -262,12 +425,18 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
 
   const handleReset = () => {
     if (!window.confirm('Xóa trắng toàn bộ các ô đang điền để khai cho hộ gia đình mới?')) return;
+    allPhotos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     setTenBo('');
+    setBoNgaySinh('');
+    setBoNgayMat('');
+    setBoPhoto(null);
     setTenMe('');
+    setMeNgaySinh('');
+    setMeNgayMat('');
+    setMePhoto(null);
     setDoiThu('');
     setChiNhanh('');
     setHoTen('');
-    setBietDanh('');
     setGioiTinh('Nam');
     setTrangThai('con_song');
     setNamSinh('');
@@ -276,6 +445,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
     setNoiAnTang('');
     setNgheNghiep('');
     setDiaChi('');
+    setChuHoPhoto(null);
     setSpouses([emptySpouse()]);
     setChildren([emptyChild(), emptyChild()]);
     setGhiChuChung('');
@@ -294,7 +464,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                 Phiếu Khai Thông Tin Hộ Gia Đình ({clanName})
               </h2>
               <p className="text-[11px] sm:text-xs text-amber-100/90">
-                Điền nhanh trên điện thoại rồi bấm Sao chép gửi Zalo cho trưởng họ tổng hợp
+                Điền nhanh trên điện thoại rồi gửi cho {CONTACT_FULL} — Zalo: {CONTACT_ZALO}
               </p>
             </div>
           </div>
@@ -357,35 +527,92 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
           </section>
 
           {/* 1. Kết nối dòng họ */}
-          <section className="bg-white rounded-xl border border-stone-200 p-3.5 space-y-2.5">
+          <section className="bg-white rounded-xl border border-stone-200 p-3.5 space-y-3">
             <div className="font-bold text-red-900">
               1. Kết nối với dòng họ (rất quan trọng để ghép đúng nhánh)
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Họ tên Bố đẻ của Chủ hộ
-                </label>
+
+            {/* Bố đẻ */}
+            <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 space-y-2">
+              <div className="text-xs font-bold text-stone-800">Bố đẻ của Chủ hộ</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="text"
                   value={tenBo}
                   onChange={(e) => setTenBo(e.target.value)}
-                  placeholder="VD: Võ Văn Bách"
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  placeholder="Họ tên Bố đẻ (VD: Võ Văn Bách)"
+                  className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                />
+                <input
+                  type="text"
+                  value={boNgaySinh}
+                  onChange={(e) => setBoNgaySinh(e.target.value)}
+                  placeholder="Ngày tháng năm sinh"
+                  className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                />
+                <input
+                  type="text"
+                  value={boNgayMat}
+                  onChange={(e) => setBoNgayMat(e.target.value)}
+                  placeholder="Ngày tháng năm mất (nếu đã mất)"
+                  className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Họ tên Mẹ đẻ của Chủ hộ
-                </label>
+              <PhotoUploadControl
+                label="Tải ảnh Bố đẻ (nếu có)"
+                photo={boPhoto}
+                onPick={(f) => {
+                  if (boPhoto) URL.revokeObjectURL(boPhoto.previewUrl);
+                  setBoPhoto(makePhotoPick(f, `Bố đẻ (${tenBo.trim() || 'chủ hộ'})`));
+                }}
+                onRemove={() => {
+                  if (boPhoto) URL.revokeObjectURL(boPhoto.previewUrl);
+                  setBoPhoto(null);
+                }}
+              />
+            </div>
+
+            {/* Mẹ đẻ */}
+            <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 space-y-2">
+              <div className="text-xs font-bold text-stone-800">Mẹ đẻ của Chủ hộ</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="text"
                   value={tenMe}
                   onChange={(e) => setTenMe(e.target.value)}
-                  placeholder="VD: Nguyễn Thị Ngọc"
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  placeholder="Họ tên Mẹ đẻ"
+                  className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                />
+                <input
+                  type="text"
+                  value={meNgaySinh}
+                  onChange={(e) => setMeNgaySinh(e.target.value)}
+                  placeholder="Ngày tháng năm sinh"
+                  className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                />
+                <input
+                  type="text"
+                  value={meNgayMat}
+                  onChange={(e) => setMeNgayMat(e.target.value)}
+                  placeholder="Ngày tháng năm mất (nếu đã mất)"
+                  className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
                 />
               </div>
+              <PhotoUploadControl
+                label="Tải ảnh Mẹ đẻ (nếu có)"
+                photo={mePhoto}
+                onPick={(f) => {
+                  if (mePhoto) URL.revokeObjectURL(mePhoto.previewUrl);
+                  setMePhoto(makePhotoPick(f, `Mẹ đẻ (${tenMe.trim() || 'chủ hộ'})`));
+                }}
+                onRemove={() => {
+                  if (mePhoto) URL.revokeObjectURL(mePhoto.previewUrl);
+                  setMePhoto(null);
+                }}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Đời thứ (nếu nhớ)
@@ -431,13 +658,13 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Biệt danh / Tên gọi ở nhà
+                  Ngày tháng năm sinh
                 </label>
                 <input
                   type="text"
-                  value={bietDanh}
-                  onChange={(e) => setBietDanh(e.target.value)}
-                  placeholder="Nếu có"
+                  value={namSinh}
+                  onChange={(e) => setNamSinh(e.target.value)}
+                  placeholder="VD: 15/08/1960 hoặc 1960"
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
                 />
               </div>
@@ -465,18 +692,6 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Năm sinh (hoặc ngày/tháng/năm)
-                </label>
-                <input
-                  type="text"
-                  value={namSinh}
-                  onChange={(e) => setNamSinh(e.target.value)}
-                  placeholder="VD: 1960"
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Nghề nghiệp / Học vị (nếu có)
                 </label>
                 <input
@@ -487,17 +702,31 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Địa chỉ / Nơi sinh sống hiện nay
+                </label>
+                <input
+                  type="text"
+                  value={diaChi}
+                  onChange={(e) => setDiaChi(e.target.value)}
+                  placeholder="Thôn/Xã/Tỉnh hoặc Quận/Thành phố"
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                />
+              </div>
             </div>
 
             {trangThai === 'da_mat' && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Năm mất</label>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Ngày tháng năm mất
+                  </label>
                   <input
                     type="text"
                     value={namMat}
                     onChange={(e) => setNamMat(e.target.value)}
-                    placeholder="VD: 2018"
+                    placeholder="VD: 20/10/2018"
                     className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
                   />
                 </div>
@@ -528,18 +757,18 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Địa chỉ / Nơi sinh sống hiện nay
-              </label>
-              <input
-                type="text"
-                value={diaChi}
-                onChange={(e) => setDiaChi(e.target.value)}
-                placeholder="Thôn/Xã/Tỉnh hoặc Quận/Thành phố"
-                className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
-              />
-            </div>
+            <PhotoUploadControl
+              label="Chọn ảnh Chủ hộ từ điện thoại (nếu có)"
+              photo={chuHoPhoto}
+              onPick={(f) => {
+                if (chuHoPhoto) URL.revokeObjectURL(chuHoPhoto.previewUrl);
+                setChuHoPhoto(makePhotoPick(f, `Chủ hộ (${hoTen.trim() || 'chưa ghi tên'})`));
+              }}
+              onRemove={() => {
+                if (chuHoPhoto) URL.revokeObjectURL(chuHoPhoto.previewUrl);
+                setChuHoPhoto(null);
+              }}
+            />
           </section>
 
           {/* 3. Vợ / Chồng */}
@@ -561,7 +790,10 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                   {spouses.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => setSpouses((prev) => prev.filter((_, i) => i !== idx))}
+                      onClick={() => {
+                        if (s.photo) URL.revokeObjectURL(s.photo.previewUrl);
+                        setSpouses((prev) => prev.filter((_, i) => i !== idx));
+                      }}
                       className="text-rose-700 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" /> Xóa
@@ -588,7 +820,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                         prev.map((it, i) => (i === idx ? { ...it, namSinh: e.target.value } : it))
                       )
                     }
-                    placeholder="Năm sinh"
+                    placeholder="Ngày tháng năm sinh"
                     className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
                   />
                   <select
@@ -618,7 +850,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                           prev.map((it, i) => (i === idx ? { ...it, namMat: e.target.value } : it))
                         )
                       }
-                      placeholder="Năm mất"
+                      placeholder="Ngày tháng năm mất"
                       className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
                     />
                     <input
@@ -645,6 +877,19 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                   placeholder="Ghi chú (quê quán, nơi an táng...)"
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
                 />
+                <PhotoUploadControl
+                  label="Chọn ảnh Vợ/Chồng (nếu có)"
+                  photo={s.photo}
+                  onPick={(f) => {
+                    if (s.photo) URL.revokeObjectURL(s.photo.previewUrl);
+                    const pick = makePhotoPick(f, `Vợ/Chồng ${idx + 1} (${s.hoTen.trim() || 'chưa ghi tên'})`);
+                    setSpouses((prev) => prev.map((it, i) => (i === idx ? { ...it, photo: pick } : it)));
+                  }}
+                  onRemove={() => {
+                    if (s.photo) URL.revokeObjectURL(s.photo.previewUrl);
+                    setSpouses((prev) => prev.map((it, i) => (i === idx ? { ...it, photo: null } : it)));
+                  }}
+                />
               </div>
             ))}
           </section>
@@ -668,7 +913,10 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                   {children.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => setChildren((prev) => prev.filter((_, i) => i !== idx))}
+                      onClick={() => {
+                        if (c.photo) URL.revokeObjectURL(c.photo.previewUrl);
+                        setChildren((prev) => prev.filter((_, i) => i !== idx));
+                      }}
                       className="text-rose-700 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" /> Xóa
@@ -709,7 +957,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                         prev.map((it, i) => (i === idx ? { ...it, namSinh: e.target.value } : it))
                       )
                     }
-                    placeholder="Năm sinh"
+                    placeholder="Ngày tháng năm sinh"
                     className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
                   />
                 </div>
@@ -757,6 +1005,19 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                     className={`${c.trangThai === 'da_mat' ? '' : 'sm:col-span-2'} px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white`}
                   />
                 </div>
+                <PhotoUploadControl
+                  label="Chọn ảnh con (nếu có)"
+                  photo={c.photo}
+                  onPick={(f) => {
+                    if (c.photo) URL.revokeObjectURL(c.photo.previewUrl);
+                    const pick = makePhotoPick(f, `Con thứ ${idx + 1} (${c.hoTen.trim() || 'chưa ghi tên'})`);
+                    setChildren((prev) => prev.map((it, i) => (i === idx ? { ...it, photo: pick } : it)));
+                  }}
+                  onRemove={() => {
+                    if (c.photo) URL.revokeObjectURL(c.photo.previewUrl);
+                    setChildren((prev) => prev.map((it, i) => (i === idx ? { ...it, photo: null } : it)));
+                  }}
+                />
               </div>
             ))}
           </section>
@@ -773,6 +1034,14 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
             />
           </section>
 
+          {allPhotos.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 leading-relaxed">
+              📷 Đã chọn <strong>{allPhotos.length} ảnh</strong> từ điện thoại. Trên điện thoại có thể
+              bấm <strong>Gửi kèm ảnh qua Zalo</strong>, hoặc bấm <strong>Sao chép</strong> rồi mở
+              Zalo <strong>{CONTACT_NAME} ({CONTACT_ZALO})</strong> dán chữ và gửi kèm các ảnh vừa chọn.
+            </div>
+          )}
+
           {showPreview && (
             <section className="bg-sky-50 rounded-xl border border-sky-300 p-3.5 space-y-1.5">
               <div className="font-bold text-sky-950 text-xs">Xem trước nội dung gửi Zalo:</div>
@@ -788,40 +1057,68 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-4 sm:px-5 py-3 bg-white border-t border-stone-200 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="px-4 sm:px-5 py-3 bg-white border-t border-stone-200 space-y-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => void handleCopy()}
               className="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer shadow"
             >
               {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? 'Đã sao chép! Mở Zalo bấm Dán' : 'Sao chép gửi Zalo cho trưởng họ'}
+              {copied ? 'Đã sao chép!' : 'Sao chép'}
             </button>
-            <button
-              type="button"
-              onClick={handleDownloadTxt}
-              className="px-3 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+
+            <a
+              href={CONTACT_ZALO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs sm:text-sm font-bold text-sky-900 hover:text-sky-700 bg-sky-50 border border-sky-200 px-3 py-2 rounded-xl inline-flex items-center gap-1.5"
+              title={`Mở Zalo nhắn cho ${CONTACT_NAME} (${CONTACT_ZALO})`}
             >
-              <Download className="w-3.5 h-3.5" /> Tải file (.txt)
-            </button>
+              <span>
+                Sang Zalo gửi cho <strong>{CONTACT_NAME}</strong> — Zalo:{' '}
+                <strong className="underline">{CONTACT_ZALO}</strong>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            </a>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowPreview((v) => !v)}
-              className="px-3 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 text-xs font-semibold cursor-pointer"
-            >
-              {showPreview ? 'Ẩn xem trước' : 'Xem trước'}
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="px-3 py-2 rounded-xl border border-stone-300 bg-white hover:bg-rose-50 text-stone-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              title="Xóa trắng để khai hộ mới"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Làm mới
-            </button>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {canShareFiles && allPhotos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleShareWithPhotos()}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" /> Gửi kèm {allPhotos.length} ảnh qua Zalo
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleDownloadTxt}
+                className="px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Tải file (.txt)
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPreview((v) => !v)}
+                className="px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 text-xs font-semibold cursor-pointer"
+              >
+                {showPreview ? 'Ẩn xem trước' : 'Xem trước'}
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-rose-50 text-stone-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                title="Xóa trắng để khai hộ mới"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Làm mới
+              </button>
+            </div>
           </div>
         </div>
       </div>

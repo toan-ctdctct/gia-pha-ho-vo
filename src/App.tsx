@@ -684,7 +684,7 @@ export function App() {
               type="button"
               onClick={() => setFamilyIntakeOpen(true)}
               className="order-2 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
-              title="Mở phiếu khai thông tin hộ gia đình để sao chép gửi Zalo cho trưởng họ"
+              title="Mở phiếu khai thông tin hộ gia đình để sao chép gửi cho Võ Song Toàn (Zalo 0983570785)"
             >
               <ClipboardList className="w-3.5 h-3.5" />
               Khai gia đình
@@ -743,7 +743,7 @@ export function App() {
               type="button"
               onClick={() => setFamilyIntakeOpen(true)}
               className="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/60 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
-              title="Mở phiếu khai thông tin hộ gia đình để gửi Zalo cho trưởng họ"
+              title="Mở phiếu khai thông tin hộ gia đình để gửi cho Võ Song Toàn (Zalo 0983570785)"
             >
               <ClipboardList className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Khai gia đình</span>

@@ -14,15 +14,14 @@ doc = Document()
 for sec in doc.sections:
     sec.page_width = Cm(21.0)
     sec.page_height = Cm(29.7)
-    sec.top_margin = Cm(1.5)
-    sec.bottom_margin = Cm(1.5)
-    sec.left_margin = Cm(1.8)
-    sec.right_margin = Cm(1.8)
+    sec.top_margin = Cm(1.4)
+    sec.bottom_margin = Cm(1.4)
+    sec.left_margin = Cm(1.7)
+    sec.right_margin = Cm(1.7)
 
-# Style mặc định: Times New Roman 12pt (chữ to rõ cho người lớn tuổi)
 normal = doc.styles["Normal"]
 normal.font.name = "Times New Roman"
-normal.font.size = Pt(12)
+normal.font.size = Pt(11.5)
 normal.font.color.rgb = RGBColor(0x1C, 0x19, 0x17)
 
 RED_DARK = RGBColor(0x8B, 0x1A, 0x1A)
@@ -34,7 +33,7 @@ def set_cell_shading(cell, fill_hex: str):
     cell._tc.get_or_add_tcPr().append(shading)
 
 
-def set_cell_margins(cell, top=90, bottom=90, left=120, right=120):
+def set_cell_margins(cell, top=80, bottom=80, left=110, right=110):
     tcPr = cell._tc.get_or_add_tcPr()
     tcMar = OxmlElement("w:tcMar")
     for m, val in [("top", top), ("bottom", bottom), ("left", left), ("right", right)]:
@@ -70,12 +69,12 @@ def set_row_height(row, height_cm: float):
 
 def add_section_heading(title: str):
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(8)
-    p.paragraph_format.space_after = Pt(4)
+    p.paragraph_format.space_before = Pt(7)
+    p.paragraph_format.space_after = Pt(3)
     p.paragraph_format.keep_with_next = True
     run = p.add_run(title)
     run.bold = True
-    run.font.size = Pt(12.5)
+    run.font.size = Pt(12)
     run.font.color.rgb = RED_DARK
     return p
 
@@ -99,28 +98,30 @@ r1.font.color.rgb = RED_DARK
 
 p_sub = doc.add_paragraph()
 p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-p_sub.paragraph_format.space_after = Pt(8)
+p_sub.paragraph_format.space_after = Pt(6)
 r2 = p_sub.add_run(
-    "(Mỗi hộ gia đình điền 01 phiếu bằng chữ in rõ ràng — Không nhớ mục nào có thể để trống, "
-    "điền xong chụp ảnh gửi Zalo hoặc gửi lại trưởng họ)"
+    "(Mỗi hộ gia đình điền 01 phiếu rõ ràng — Điền xong chụp ảnh phiếu + gửi kèm ảnh chân dung "
+    "sang Zalo cho Võ Song Toàn — con ông Võ Văn Hoàn, số Zalo: 0983570785)"
 )
 r2.italic = True
 r2.font.size = Pt(10.5)
 r2.font.color.rgb = MUTED
 
-# 1. Kết nối dòng họ
+# 1. Kết nối dòng họ (Bố đẻ & Mẹ đẻ kèm ngày tháng năm sinh/mất)
 add_section_heading("I. KẾT NỐI VỚI DÒNG HỌ (ĐỂ GHÉP ĐÚNG NHÁNH PHẢ ĐỒ)")
-t1 = doc.add_table(rows=2, cols=4)
+t1 = doc.add_table(rows=4, cols=4)
 t1.alignment = WD_TABLE_ALIGNMENT.CENTER
 set_table_borders(t1)
-widths1 = [Cm(3.6), Cm(5.1), Cm(3.6), Cm(5.1)]
+widths1 = [Cm(3.8), Cm(5.0), Cm(3.8), Cm(5.0)]
 labels1 = [
-    ("Họ tên Bố đẻ chủ hộ:", "", "Họ tên Mẹ đẻ chủ hộ:", ""),
-    ("Đời thứ (nếu nhớ):", "", "Chi / Nhánh (nếu biết):", ""),
+    ("Họ tên Bố đẻ chủ hộ:", "", "Ngày tháng năm sinh (Bố):", ""),
+    ("Ngày tháng năm mất (Bố):", "", "Ảnh Bố đẻ (gửi kèm Zalo):", "☐ Có gửi kèm   ☐ Chưa có"),
+    ("Họ tên Mẹ đẻ chủ hộ:", "", "Ngày tháng năm sinh (Mẹ):", ""),
+    ("Ngày tháng năm mất (Mẹ):", "", "Đời thứ / Chi (nếu nhớ):", ""),
 ]
 for r_idx, vals in enumerate(labels1):
     row = t1.rows[r_idx]
-    set_row_height(row, 0.85)
+    set_row_height(row, 0.8)
     for c_idx, val in enumerate(vals):
         cell = row.cells[c_idx]
         cell.width = widths1[c_idx]
@@ -131,24 +132,26 @@ for r_idx, vals in enumerate(labels1):
         run = p.add_run(val)
         if c_idx % 2 == 0:
             run.bold = True
-            run.font.size = Pt(11)
+            run.font.size = Pt(10.5)
             set_cell_shading(cell, "FDF3DC")
+        else:
+            run.font.size = Pt(10.5)
 
-# 2. Thông tin Chủ hộ
+# 2. Thông tin Chủ hộ (bỏ Biệt danh)
 add_section_heading("II. THÔNG TIN CHỦ HỘ (NGƯỜI HỌ VÕ)")
 t2 = doc.add_table(rows=5, cols=4)
 t2.alignment = WD_TABLE_ALIGNMENT.CENTER
 set_table_borders(t2)
 labels2 = [
-    ("Họ và tên (*):", "", "Biệt danh / Tên ở nhà:", ""),
+    ("Họ và tên (*):", "", "Ngày tháng năm sinh:", ""),
     ("Giới tính:", "☐ Nam     ☐ Nữ", "Tình trạng:", "☐ Còn sống   ☐ Đã mất"),
-    ("Năm sinh:", "", "Năm mất (nếu đã mất):", ""),
-    ("Ngày giỗ Âm lịch:", "Ngày ..... / tháng ..... ÂL", "Nghề nghiệp / Học vị:", ""),
-    ("Địa chỉ / Nơi an táng:", "", "SĐT / Zalo liên hệ:", ""),
+    ("Ngày tháng năm mất:", "", "Ngày giỗ Âm lịch:", "Ngày ..... / tháng ..... ÂL"),
+    ("Nghề nghiệp / Học vị:", "", "SĐT / Zalo liên hệ:", ""),
+    ("Địa chỉ / Nơi an táng:", "", "Ảnh Chủ hộ (gửi kèm):", "☐ Có gửi kèm   ☐ Chưa có"),
 ]
 for r_idx, vals in enumerate(labels2):
     row = t2.rows[r_idx]
-    set_row_height(row, 0.85)
+    set_row_height(row, 0.8)
     for c_idx, val in enumerate(vals):
         cell = row.cells[c_idx]
         cell.width = widths1[c_idx]
@@ -159,40 +162,46 @@ for r_idx, vals in enumerate(labels2):
         run = p.add_run(val)
         if c_idx % 2 == 0:
             run.bold = True
-            run.font.size = Pt(11)
+            run.font.size = Pt(10.5)
             set_cell_shading(cell, "FDF3DC")
         else:
-            run.font.size = Pt(11)
+            run.font.size = Pt(10.5)
 
 # 3. Thông tin Vợ / Chồng
 add_section_heading("III. THÔNG TIN VỢ / CHỒNG (Nếu có nhiều vợ, ghi lần lượt vợ cả, vợ hai...)")
 t3 = doc.add_table(rows=3, cols=5)
 t3.alignment = WD_TABLE_ALIGNMENT.CENTER
 set_table_borders(t3)
-widths3 = [Cm(1.2), Cm(5.4), Cm(2.3), Cm(3.7), Cm(4.8)]
-headers3 = ["Thứ", "Họ và tên Vợ / Chồng", "Năm sinh", "Còn sống / Đã mất\n& Ngày giỗ Âm", "Quê quán / Nơi an táng\n& Ghi chú"]
-set_row_height(t3.rows[0], 0.9)
+widths3 = [Cm(1.2), Cm(5.4), Cm(2.7), Cm(3.7), Cm(4.6)]
+headers3 = [
+    "Thứ",
+    "Họ và tên Vợ / Chồng",
+    "Ngày tháng\nnăm sinh",
+    "Còn sống / Đã mất\n& Ngày giỗ Âm",
+    "Quê quán / Nơi an táng\n& Ảnh gửi kèm",
+]
+set_row_height(t3.rows[0], 0.85)
 for i, h in enumerate(headers3):
     cell = t3.rows[0].cells[i]
     cell.width = widths3[i]
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     set_cell_shading(cell, "F5E6C8")
-    set_cell_margins(cell, 70, 70, 80, 80)
+    set_cell_margins(cell, 65, 65, 75, 75)
     p = cell.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(0)
     r = p.add_run(h)
     r.bold = True
-    r.font.size = Pt(10.5)
+    r.font.size = Pt(10)
 
 for r_idx in range(1, 3):
     row = t3.rows[r_idx]
-    set_row_height(row, 1.0)
+    set_row_height(row, 0.92)
     for c_idx in range(5):
         cell = row.cells[c_idx]
         cell.width = widths3[c_idx]
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_margins(cell, 70, 70, 80, 80)
+        set_cell_margins(cell, 65, 65, 75, 75)
         p = cell.paragraphs[0]
         p.paragraph_format.space_after = Pt(0)
         if c_idx == 0:
@@ -201,33 +210,40 @@ for r_idx in range(1, 3):
 
 # 4. Danh sách các con
 add_section_heading("IV. DANH SÁCH CÁC CON (Ghi theo thứ tự từ con lớn đến con bé)")
-t4 = doc.add_table(rows=8, cols=6)
+t4 = doc.add_table(rows=7, cols=6)
 t4.alignment = WD_TABLE_ALIGNMENT.CENTER
 set_table_borders(t4)
-widths4 = [Cm(1.1), Cm(4.9), Cm(1.6), Cm(2.0), Cm(3.3), Cm(4.5)]
-headers4 = ["Con\nthứ", "Họ và tên con", "Nam /\nNữ", "Năm\nsinh", "Còn sống / Đã mất\n(Ngày giỗ Âm)", "Tên Vợ/Chồng của con\n& Ghi chú (Liệt sỹ, con nuôi...)"]
-set_row_height(t4.rows[0], 0.95)
+widths4 = [Cm(1.1), Cm(4.8), Cm(1.5), Cm(2.4), Cm(3.3), Cm(4.5)]
+headers4 = [
+    "Con\nthứ",
+    "Họ và tên con",
+    "Nam /\nNữ",
+    "Ngày tháng\nnăm sinh",
+    "Còn sống / Đã mất\n(Ngày giỗ Âm)",
+    "Tên Vợ/Chồng của con\n& Ghi chú (Liệt sỹ, ảnh...)",
+]
+set_row_height(t4.rows[0], 0.9)
 for i, h in enumerate(headers4):
     cell = t4.rows[0].cells[i]
     cell.width = widths4[i]
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     set_cell_shading(cell, "F5E6C8")
-    set_cell_margins(cell, 70, 70, 70, 70)
+    set_cell_margins(cell, 65, 65, 65, 65)
     p = cell.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(0)
     r = p.add_run(h)
     r.bold = True
-    r.font.size = Pt(10.5)
+    r.font.size = Pt(10)
 
-for r_idx in range(1, 8):
+for r_idx in range(1, 7):
     row = t4.rows[r_idx]
-    set_row_height(row, 0.92)
+    set_row_height(row, 0.85)
     for c_idx in range(6):
         cell = row.cells[c_idx]
         cell.width = widths4[c_idx]
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_margins(cell, 70, 70, 70, 70)
+        set_cell_margins(cell, 65, 65, 65, 65)
         p = cell.paragraphs[0]
         p.paragraph_format.space_after = Pt(0)
         if c_idx == 0:
@@ -237,23 +253,23 @@ for r_idx in range(1, 8):
 # 5. Ghi chú & Người cung cấp
 add_section_heading("V. GHI CHÚ THÊM (Mộ phần, con nối theo mẹ, thông tin các cháu...)")
 p_note = doc.add_paragraph()
-p_note.paragraph_format.space_after = Pt(4)
-p_note.add_run("........................................................................................................................................................................\n")
-p_note.add_run("........................................................................................................................................................................")
+p_note.paragraph_format.space_after = Pt(3)
+p_note.add_run("..........................................................................................................................................................................\n")
+p_note.add_run("..........................................................................................................................................................................")
 
 p_sign = doc.add_paragraph()
 p_sign.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-p_sign.paragraph_format.space_before = Pt(6)
+p_sign.paragraph_format.space_before = Pt(4)
 p_sign.paragraph_format.space_after = Pt(0)
 rs1 = p_sign.add_run("Ngày ....... tháng ....... năm 202....\n")
 rs1.italic = True
-rs1.font.size = Pt(11)
+rs1.font.size = Pt(10.5)
 rs2 = p_sign.add_run("Người cung cấp thông tin\n")
 rs2.bold = True
-rs2.font.size = Pt(11.5)
-rs3 = p_sign.add_run("(Ký, ghi rõ họ tên và SĐT/Zalo)")
+rs2.font.size = Pt(11)
+rs3 = p_sign.add_run("(Ký, ghi rõ họ tên & SĐT — gửi lại cho Võ Song Toàn, Zalo: 0983570785)")
 rs3.italic = True
-rs3.font.size = Pt(10.5)
+rs3.font.size = Pt(10)
 rs3.font.color.rgb = MUTED
 
 out_path.parent.mkdir(parents=True, exist_ok=True)
