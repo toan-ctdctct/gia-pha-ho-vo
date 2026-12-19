@@ -23,6 +23,8 @@ import {
   HelpCircle,
   UserPlus,
   ClipboardList,
+  Inbox,
+  CloudUpload,
 } from 'lucide-react';
 import { AdminBranchEditorTab } from './components/admin/AdminBranchEditorTab';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -35,6 +37,8 @@ import {
   PwaInstallModal,
 } from './components/modals/AuthAndBackupModal';
 import { FamilyIntakeModal } from './components/modals/FamilyIntakeModal';
+import { IntakeInboxModal } from './components/admin/IntakeInboxModal';
+import { FamilyNoticeBanner } from './components/common/FamilyNoticeBanner';
 import { KinshipModal } from './components/modals/KinshipModal';
 import { LunarCalendarModal } from './components/modals/LunarCalendarModal';
 import { MemberDetailDrawer } from './components/common/MemberDetailDrawer';
@@ -52,6 +56,7 @@ import type { FinalExportReason } from './components/print/FinalExportSection';
 import { SymbolLegend } from './components/tree/SymbolBadges';
 import { TreeControlActions, TreeDisplayControls } from './components/tree/TreeDisplayControls';
 import { useGenealogyStore } from './hooks/useGenealogyStore';
+import { useCloudGenealogy } from './hooks/useCloudGenealogy';
 import { useAppModals } from './hooks/useAppModals';
 import { CsvColumnKey, Member, MemberChange } from './types/genealogy';
 import { detectDataWarnings, hasOcrWarningText, rankMemberSearch } from './utils/genealogyRules';
@@ -64,6 +69,15 @@ import { assetUrl } from './utils/assetUrl';
 
 export function App() {
   const store = useGenealogyStore();
+  const [intakeInboxOpen, setIntakeInboxOpen] = useState(false);
+  const cloud = useCloudGenealogy({
+    members: store.members,
+    settings: store.settings,
+    applyCloudMembers: store.applyCloudMembers,
+    setAdminRoleFromCloud: store.setAdminRoleFromCloud,
+    showToast: store.showToast,
+  });
+
   useEffect(() => {
     // Lệnh 024 (anh Hán 15/12: "ai cần thì đọc lần đầu thôi"): chỉ tự hiện một
     // lần trên mỗi máy. Ghi "đã xem" ngay lúc mở, không đợi bấm Đóng, vì trên
@@ -644,6 +658,20 @@ export function App() {
                 <Wrench className="w-3.5 h-3.5" />
                 Sửa &amp; Nối
               </button>
+              {cloud.isCloudAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setIntakeInboxOpen(true)}
+                  className={`px-2.5 py-1 rounded-lg font-bold inline-flex items-center gap-1 transition cursor-pointer ${
+                    cloud.pendingSubmissionCount > 0
+                      ? 'bg-emerald-500 text-white'
+                      : 'bg-white/10 text-amber-100 hover:bg-white/20'
+                  }`}
+                >
+                  <Inbox className="w-3.5 h-3.5" />
+                  Phiếu ({cloud.pendingSubmissionCount})
+                </button>
+              )}
             </div>
           )}
 
@@ -992,9 +1020,50 @@ export function App() {
                 </span>
               )}
             </button>
+
+            {cloud.isCloudAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIntakeInboxOpen(true)}
+                  className={`px-3 py-1 rounded-lg font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    cloud.pendingSubmissionCount > 0
+                      ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow'
+                      : 'bg-white/10 text-amber-100 hover:bg-white/20'
+                  }`}
+                >
+                  <Inbox className="w-3.5 h-3.5" />
+                  Phiếu chờ duyệt ({cloud.pendingSubmissionCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await cloud.publishNow(store.members, store.settings);
+                    store.showToast(
+                      `☁️ Đã xuất bản ${store.members.length} thành viên lên điện thoại toàn dòng họ!`,
+                      'success',
+                    );
+                  }}
+                  className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                  title="Đẩy dữ liệu hiện tại lên Google Cloud để điện thoại cả dòng họ tự cập nhật"
+                >
+                  <CloudUpload className="w-3.5 h-3.5" /> Đẩy lên cả họ
+                </button>
+              </>
+            )}
           </div>
         )}
       </header>
+
+      {/* Bảng thông báo dòng họ (Mới sinh / Mới mất) & Nhắc giỗ 4 mốc (1 ngày / 1 tuần / 1 tháng / 3 tháng) */}
+      <FamilyNoticeBanner
+        members={store.members}
+        announcements={cloud.announcements}
+        isAdmin={cloud.isCloudAdmin}
+        onSelectMember={(m) => jumpAndFocusMember(m, true)}
+        onCreateAnnouncement={cloud.handleCreateAnnouncement}
+        onDeleteAnnouncement={cloud.handleDeleteAnnouncement}
+      />
 
       {/* Collapsible Filter Bar (for Guest, Member, Admin on Org Chart) */}
       {showFilterBar && activeTab === 'ORG_CHART' && (
@@ -1411,8 +1480,17 @@ export function App() {
       <FamilyIntakeModal
         open={familyIntakeOpen}
         tenHo={store.settings.ten_ho}
+        onSubmitDirect={cloud.handleSubmitDirectIntake}
         onClose={() => setFamilyIntakeOpen(false)}
         showToast={store.showToast}
+      />
+
+      <IntakeInboxModal
+        open={intakeInboxOpen}
+        submissions={cloud.submissions}
+        onApprove={cloud.handleApproveSubmission}
+        onReject={cloud.handleRejectSubmission}
+        onClose={() => setIntakeInboxOpen(false)}
       />
 
       <LunarCalendarModal
@@ -1599,9 +1677,14 @@ export function App() {
         open={loginModalOpen}
         currentRole={store.role}
         isOfflineMode={!store.isSupabaseConfigured}
+        cloudUserEmail={cloud.cloudUser?.email ?? null}
+        onGoogleSignIn={cloud.handleGoogleSignIn}
         onSwitchOfflineRole={store.switchOfflineRole}
         onLogin={store.loginWithPassword}
-        onLogout={store.logout}
+        onLogout={() => {
+          void cloud.handleCloudSignOut();
+          void store.logout();
+        }}
         onClose={() => setLoginModalOpen(false)}
       />
 

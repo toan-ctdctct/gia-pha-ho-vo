@@ -6,6 +6,7 @@
   "description": "Ứng dụng Gia Phả Dòng Tộc Họ Võ — PWA Offline-first 100%, tra cứu xưng hô, lịch giỗ và in phả đồ 120x240",
   "scripts": {
     "dev": "vite",
+    "start": "node server.mjs",
     "validate": "node scripts/validate-csv.mjs",
     "build": "node scripts/validate-csv.mjs && eslint src api && tsc -b && vite build",
     "build:offline": "node scripts/validate-csv.mjs && node scripts/build-singlefile.mjs",
@@ -16,6 +17,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
+    "firebase": "^13.5.1",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

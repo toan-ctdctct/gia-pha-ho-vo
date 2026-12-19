@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "FamilyState": {
+      "title": "FamilyState",
+      "description": "Published genealogy tree snapshot (members JSON and clan settings) shared for viewing by all family members.",
+      "type": "object",
+      "properties": {
+        "membersJson": {
+          "type": "string",
+          "description": "Serialized JSON array of genealogy Member records",
+          "maxLength": 900000
+        },
+        "memberCount": {
+          "type": "number",
+          "description": "Total number of members in the snapshot"
+        },
+        "ten_ho": {
+          "type": "string",
+          "description": "Clan surname",
+          "maxLength": 60
+        },
+        "cau_doi_trai": {
+          "type": "string",
+          "description": "Left couplet for print",
+          "maxLength": 200
+        },
+        "cau_doi_phai": {
+          "type": "string",
+          "description": "Right couplet for print",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last update",
+          "maxLength": 40
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Admin email or name who published this snapshot",
+          "maxLength": 150
+        }
+      },
+      "required": ["membersJson", "memberCount", "updatedAt", "updatedBy"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Clan-wide family announcement (new birth, passing, or general family notice) displayed to everyone when opening the app.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Announcement category: moi_sinh, moi_mat, or tin_ho",
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "description": "Short headline",
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "description": "Detailed message",
+          "maxLength": 2000
+        },
+        "familyName": {
+          "type": "string",
+          "description": "Related household or branch name",
+          "maxLength": 120
+        },
+        "eventDate": {
+          "type": "string",
+          "description": "Event date text (solar or lunar)",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO creation timestamp",
+          "maxLength": 40
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Admin display name or email",
+          "maxLength": 150
+        }
+      },
+      "required": ["type", "title", "content", "createdAt", "createdBy"]
+    },
+    "IntakeSubmission": {
+      "title": "IntakeSubmission",
+      "description": "Household genealogy intake form submitted directly from a relative's phone for Admin review and 1-tap approval.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of submitting user",
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Email of submitting user",
+          "maxLength": 254
+        },
+        "status": {
+          "type": "string",
+          "description": "Workflow state: pending, approved, or rejected",
+          "maxLength": 20
+        },
+        "nguoiKhai": {
+          "type": "string",
+          "description": "Name of submitter",
+          "maxLength": 120
+        },
+        "sdtNguoiKhai": {
+          "type": "string",
+          "description": "Phone/Zalo of submitter",
+          "maxLength": 40
+        },
+        "hoTenChuHo": {
+          "type": "string",
+          "description": "Full name of head of household",
+          "maxLength": 120
+        },
+        "tenBo": {
+          "type": "string",
+          "description": "Father name for tree connection",
+          "maxLength": 120
+        },
+        "summaryText": {
+          "type": "string",
+          "description": "Formatted Vietnamese summary text of the submission",
+          "maxLength": 15000
+        },
+        "payloadJson": {
+          "type": "string",
+          "description": "Structured JSON payload (parents, head, spouses, children, in-laws)",
+          "maxLength": 100000
+        },
+        "photosJson": {
+          "type": "string",
+          "description": "Serialized JSON array of compressed JPEG data URLs (max 6 photos)",
+          "maxLength": 550000
+        },
+        "photoCount": {
+          "type": "number",
+          "description": "Number of attached photos"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO submission timestamp",
+          "maxLength": 40
+        },
+        "reviewedAt": {
+          "type": "string",
+          "description": "ISO review timestamp",
+          "maxLength": 40
+        },
+        "reviewedBy": {
+          "type": "string",
+          "description": "Admin who reviewed",
+          "maxLength": 150
+        },
+        "reviewNote": {
+          "type": "string",
+          "description": "Optional admin review note",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "ownerId",
+        "status",
+        "hoTenChuHo",
+        "summaryText",
+        "payloadJson",
+        "photoCount",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Delegated admin record allowing trusted relatives to approve submissions and publish updates.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Admin Google account email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Admin display name",
+          "maxLength": 120
+        },
+        "addedAt": {
+          "type": "string",
+          "description": "ISO timestamp when added",
+          "maxLength": 40
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "Primary admin email",
+          "maxLength": 254
+        }
+      },
+      "required": ["email", "displayName", "addedAt", "addedBy"]
+    }
+  },
+  "firestore": {
+    "/family_state/{docId}": {
+      "schema": "FamilyState",
+      "description": "Published genealogy tree snapshot (docId: main)."
+    },
+    "/announcements/{announcementId}": {
+      "schema": "Announcement",
+      "description": "Clan-wide announcements (new births, passings, family news)."
+    },
+    "/intake_submissions/{submissionId}": {
+      "schema": "IntakeSubmission",
+      "description": "Incoming family intake forms with compressed photos awaiting admin approval."
+    },
+    "/admins/{adminUid}": {
+      "schema": "AdminUser",
+      "description": "Delegated admin accounts managed by primary admin."
+    }
+  }
+}

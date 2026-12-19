@@ -9,11 +9,13 @@ import {
   Link2,
   Plus,
   RotateCcw,
+  Send,
   Share2,
   Trash2,
   X,
 } from 'lucide-react';
 import { triggerFileDownload } from '../../utils/csv';
+import type { IntakeStructuredPayload } from '../../lib/cloudSync';
 
 interface PhotoPick {
   file: File;
@@ -53,6 +55,11 @@ interface FamilyIntakeModalProps {
   open: boolean;
   tenHo?: string;
   onClose: () => void;
+  onSubmitDirect?: (
+    payload: IntakeStructuredPayload,
+    summaryText: string,
+    photos: Array<{ label: string; file: File }>,
+  ) => Promise<boolean>;
   showToast?: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
@@ -166,6 +173,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
   open,
   tenHo = 'VÕ',
   onClose,
+  onSubmitDirect,
   showToast,
 }) => {
   const [nguoiKhai, setNguoiKhai] = useState('');
@@ -205,6 +213,8 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [submittingDirect, setSubmittingDirect] = useState(false);
+  const [submittedDirect, setSubmittedDirect] = useState(false);
 
   const clanName = tenHo.trim() ? `HỌ ${tenHo.trim().toLocaleUpperCase('vi-VN')}` : 'DÒNG TỘC';
 
@@ -1217,6 +1227,65 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
         {/* Footer Actions */}
         <div className="px-4 sm:px-5 py-3 bg-white border-t border-stone-200 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
+            {onSubmitDirect && (
+              <button
+                type="button"
+                disabled={submittingDirect}
+                onClick={async () => {
+                  if (!hoTen.trim()) {
+                    showToast?.('Vui lòng điền ít nhất "Họ và tên Chủ hộ" trước khi gửi.', 'error');
+                    return;
+                  }
+                  setSubmittingDirect(true);
+                  try {
+                    const payload: IntakeStructuredPayload = {
+                      nguoiKhai,
+                      sdtNguoiKhai,
+                      tenBo,
+                      boNgaySinh,
+                      boNgayMat,
+                      tenMe,
+                      meNgaySinh,
+                      meNgayMat,
+                      doiThu,
+                      chiNhanh,
+                      hoTen,
+                      gioiTinh,
+                      trangThai,
+                      namSinh,
+                      namMat,
+                      ngayGioAm,
+                      noiAnTang,
+                      ngheNghiep,
+                      diaChi,
+                      spouses: spouses.map(({ photo: _p, ...rest }) => rest),
+                      children: children.map(({ photo: _p, spousePhoto: _sp, ...rest }) => rest),
+                      ghiChuChung,
+                    };
+                    const ok = await onSubmitDirect(
+                      payload,
+                      summaryText,
+                      allPhotos.map((p) => ({ label: p.label, file: p.file })),
+                    );
+                    if (ok) {
+                      setSubmittedDirect(true);
+                      window.setTimeout(() => setSubmittedDirect(false), 5000);
+                    }
+                  } finally {
+                    setSubmittingDirect(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer shadow disabled:opacity-50"
+              >
+                {submittedDirect ? <Check className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+                {submittingDirect
+                  ? 'Đang gửi phiếu & ảnh...'
+                  : submittedDirect
+                    ? 'Đã gửi thành công về cho Võ Song Toàn!'
+                    : `Gửi trực tiếp về cho ${CONTACT_NAME}${allPhotos.length > 0 ? ` (${allPhotos.length} ảnh)` : ''}`}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => void handleCopy()}

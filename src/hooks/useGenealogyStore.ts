@@ -535,6 +535,40 @@ export function useGenealogyStore() {
     [setRole, showToast]
   );
 
+  const applyCloudMembers = useCallback(
+    (cloudMembers: Member[], settingsPatch?: Partial<AppSettings>) => {
+      if (isSupabaseConfigured) return;
+      const normalized = cloudMembers.map(normalizeMemberRow);
+      setMembers(normalized);
+      try {
+        localStorage.setItem(LS_MEMBERS_KEY, JSON.stringify(normalized));
+        localStorage.setItem(LS_DATA_HASH_KEY, BUNDLED_CSV_HASH);
+      } catch {
+        // ignore storage quota errors
+      }
+      if (settingsPatch) {
+        setSettings((prev) => {
+          const merged = normalizeSettings({ ...prev, ...settingsPatch });
+          try {
+            localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify(merged));
+          } catch {
+            // ignore
+          }
+          return merged;
+        });
+      }
+    },
+    []
+  );
+
+  const setAdminRoleFromCloud = useCallback(
+    (isAdmin: boolean) => {
+      if (isSupabaseConfigured) return;
+      setRole(isAdmin ? 'admin' : 'member');
+    },
+    [setRole]
+  );
+
   useEffect(() => {
     if (isSupabaseConfigured) return;
     if (typeof BroadcastChannel === 'undefined') return;
@@ -3056,6 +3090,8 @@ export function useGenealogyStore() {
     hasLocalEdits,
     resetToBundledData,
     switchOfflineRole,
+    applyCloudMembers,
+    setAdminRoleFromCloud,
     supabaseNeedsSeed,
     undoStack,
     toast,

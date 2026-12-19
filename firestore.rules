@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection family_state (ID: "main") -> fields: membersJson: string (req, <=900000), memberCount: number (req, >=0), ten_ho: string (opt, <=60), cau_doi_trai: string (opt, <=200), cau_doi_phai: string (opt, <=200), updatedAt: string (req, <=40), updatedBy: string (req, <=150)
+// - Collection announcements (ID: auto) -> fields: type: string (req, in ['moi_sinh','moi_mat','tin_ho']), title: string (req, <=160), content: string (req, <=2000), familyName: string (opt, <=120), eventDate: string (opt, <=60), createdAt: string (req, <=40), createdBy: string (req, <=150)
+// - Collection intake_submissions (ID: auto) -> fields: ownerId: string (req, immutable, == auth.uid on create), ownerEmail: string (opt, <=254), status: string (req, 'pending' on create, in ['pending','approved','rejected']), nguoiKhai: string (opt, <=120), sdtNguoiKhai: string (opt, <=40), hoTenChuHo: string (req, <=120), tenBo: string (opt, <=120), summaryText: string (req, <=15000), payloadJson: string (req, <=100000), photosJson: string (opt, <=550000), photoCount: number (req, 0..6), createdAt: string (req, immutable, <=40), reviewedAt: string (opt, <=40), reviewedBy: string (opt, <=150), reviewNote: string (opt, <=500)
+// - Collection admins (ID: user uid) -> fields: email: string (req, <=254), displayName: string (req, <=120), addedAt: string (req, <=40), addedBy: string (req, <=254)
+//
+// Access Matrix:
+// - family_state: get/list: public (shared clan genealogy tree explicitly requested); create/update/delete: admin only
+// - announcements: get/list: public (shared clan news explicitly requested); create/update/delete: admin only
+// - intake_submissions: get/list: admin OR owner (ownerId == auth.uid); create: authenticated user (ownerId == auth.uid, status == 'pending'); update: admin only (ownerId & createdAt immutable); delete: admin OR owner while status == 'pending'
+// - admins: get: primary admin OR self (uid == auth.uid); list/create/update/delete: primary admin only
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isPrimaryAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'vosongtoan1985st@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin()
+        || (isAuthenticated() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 254
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidFamilyState(data) {
+      return hasRequiredFields(data, ['membersJson', 'memberCount', 'updatedAt', 'updatedBy'])
+        && hasOnlyAllowedFields(data, ['membersJson', 'memberCount', 'ten_ho', 'cau_doi_trai', 'cau_doi_phai', 'updatedAt', 'updatedBy'])
+        && data.membersJson is string && data.membersJson.size() >= 2 && data.membersJson.size() <= 900000
+        && data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 10000
+        && isOptString(data, 'ten_ho', 60)
+        && isOptString(data, 'cau_doi_trai', 200)
+        && isOptString(data, 'cau_doi_phai', 200)
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 150;
+    }
+
+    function isValidAnnouncement(data) {
+      return hasRequiredFields(data, ['type', 'title', 'content', 'createdAt', 'createdBy'])
+        && hasOnlyAllowedFields(data, ['type', 'title', 'content', 'familyName', 'eventDate', 'createdAt', 'createdBy'])
+        && data.type in ['moi_sinh', 'moi_mat', 'tin_ho']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 2000
+        && isOptString(data, 'familyName', 120)
+        && isOptString(data, 'eventDate', 60)
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 150;
+    }
+
+    function isValidSubmission(data) {
+      return hasRequiredFields(data, ['ownerId', 'status', 'hoTenChuHo', 'summaryText', 'payloadJson', 'photoCount', 'createdAt'])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'ownerEmail', 'status', 'nguoiKhai', 'sdtNguoiKhai',
+          'hoTenChuHo', 'tenBo', 'summaryText', 'payloadJson', 'photosJson',
+          'photoCount', 'createdAt', 'reviewedAt', 'reviewedBy', 'reviewNote'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && isOptString(data, 'ownerEmail', 254)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isOptString(data, 'nguoiKhai', 120)
+        && isOptString(data, 'sdtNguoiKhai', 40)
+        && data.hoTenChuHo is string && data.hoTenChuHo.size() >= 1 && data.hoTenChuHo.size() <= 120
+        && isOptString(data, 'tenBo', 120)
+        && data.summaryText is string && data.summaryText.size() >= 1 && data.summaryText.size() <= 15000
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 100000
+        && isOptString(data, 'photosJson', 550000)
+        && data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 6
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40
+        && isOptString(data, 'reviewedAt', 40)
+        && isOptString(data, 'reviewedBy', 150)
+        && isOptString(data, 'reviewNote', 500);
+    }
+
+    function isValidAdminUser(data) {
+      return hasRequiredFields(data, ['email', 'displayName', 'addedAt', 'addedBy'])
+        && hasOnlyAllowedFields(data, ['email', 'displayName', 'addedAt', 'addedBy'])
+        && isValidEmail(data.email)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.addedAt is string && data.addedAt.size() >= 1 && data.addedAt.size() <= 40
+        && isValidEmail(data.addedBy);
+    }
+
+    match /family_state/{docId} {
+      allow get: if docId == 'main';
+      allow create, update: if isAdmin() && docId == 'main' && isValidFamilyState(request.resource.data);
+      allow delete: if isPrimaryAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get, list: if true;
+      allow create: if isAdmin() && isValidAnnouncement(request.resource.data);
+      allow update: if isAdmin() && isValidAnnouncement(request.resource.data) && areImmutableFieldsUnchanged(['createdAt', 'createdBy']);
+      allow delete: if isAdmin();
+    }
+
+    match /intake_submissions/{submissionId} {
+      allow get, list: if isAdmin()
+        || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && (!('ownerEmail' in request.resource.data)
+            || request.resource.data.ownerEmail == ''
+            || (request.auth.token.email_verified == true && request.resource.data.ownerEmail == request.auth.token.email))
+        && request.resource.data.status == 'pending'
+        && !('reviewedAt' in request.resource.data)
+        && !('reviewedBy' in request.resource.data)
+        && !('reviewNote' in request.resource.data)
+        && isValidSubmission(request.resource.data);
+      allow update: if isAdmin()
+        && isValidSubmission(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'ownerEmail', 'createdAt', 'payloadJson', 'photosJson', 'photoCount']);
+      allow delete: if isAdmin()
+        || (isAuthenticated() && resource.data.ownerId == request.auth.uid && resource.data.status == 'pending');
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isPrimaryAdmin() || (isAuthenticated() && request.auth.uid == adminUid);
+      allow list: if isPrimaryAdmin();
+      allow create, update: if isPrimaryAdmin() && isValidAdminUser(request.resource.data);
+      allow delete: if isPrimaryAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

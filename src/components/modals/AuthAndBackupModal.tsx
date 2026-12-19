@@ -37,6 +37,8 @@ interface LoginModalProps {
   open: boolean;
   currentRole: UserRole;
   isOfflineMode?: boolean;
+  cloudUserEmail?: string | null;
+  onGoogleSignIn?: () => Promise<{ ok: boolean; needsExternalBrowser?: boolean; error?: string }>;
   onSwitchOfflineRole?: (role: 'member' | 'admin') => void;
   onLogin: (password: string, asAdmin?: boolean) => Promise<UserRole | null>;
   onLogout: () => void;
@@ -47,6 +49,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   open,
   currentRole,
   isOfflineMode = false,
+  cloudUserEmail = null,
+  onGoogleSignIn,
   onSwitchOfflineRole,
   onLogin,
   onLogout,
@@ -55,8 +59,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [needsBrowserLink, setNeedsBrowserLink] = useState(false);
 
   if (!open) return null;
+  const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
+  const standaloneHref = (() => {
+    if (typeof window === 'undefined') return '#';
+    const u = new URL(window.location.href);
+    if (u.hostname === '127.0.0.1') u.hostname = 'localhost';
+    return u.toString();
+  })();
+
   // Lệnh 037: một ô mật khẩu, một nút ĐĂNG NHẬP. App tự thử tài khoản
   // Thành viên rồi Admin; mật khẩu nào khớp vào đúng quyền đó, sai báo chung.
   const doLogin = async () => {
@@ -97,12 +110,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
           <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-1.5">
             <div className="text-stone-500">Quyền hiện tại của bạn:</div>
-            <div className="font-extrabold text-sm text-red-900 flex items-center justify-between">
-              <span>
+            <div className="font-extrabold text-sm text-red-900 flex items-center justify-between gap-2">
+              <span className="truncate">
                 {currentRole === 'admin'
-                  ? '🛡️ Quản trị viên (Admin)'
+                  ? '🛡️ Quản trị viên (Cập nhật thành viên)'
                   : currentRole === 'member'
-                  ? '👤 Thành viên dòng họ'
+                  ? '👤 Thành viên dòng họ (Chỉ xem)'
                   : '👁️ Khách xem (Mặc định)'}
               </span>
               {currentRole !== 'guest' && (
@@ -112,22 +125,68 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     onLogout();
                     onClose();
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" /> Đăng xuất
                 </button>
               )}
             </div>
+            {cloudUserEmail && (
+              <div className="text-[11px] text-emerald-800 font-semibold">
+                ☁️ Tài khoản Google: {cloudUserEmail}
+              </div>
+            )}
           </div>
 
-          {isOfflineMode && onSwitchOfflineRole && !hasOfflineMemberLock && (
+          {onGoogleSignIn && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 space-y-2">
+              <div className="font-bold text-emerald-950">
+                ☁️ Đăng nhập Google để duyệt phiếu &amp; đồng bộ cả dòng họ
+              </div>
+              <p className="text-emerald-900/90 leading-relaxed">
+                Quản trị viên (<strong>Võ Song Toàn</strong>) đăng nhập bằng tài khoản Google để
+                nhận phiếu khai từ điện thoại con cháu, bấm Chấp nhận và đăng tin Mới sinh / Mới mất
+                lên toàn bộ điện thoại trong họ.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setErr('');
+                  const res = await onGoogleSignIn();
+                  setBusy(false);
+                  if (res.needsExternalBrowser) {
+                    setNeedsBrowserLink(true);
+                  }
+                  if (res.error) {
+                    setErr(res.error);
+                    return;
+                  }
+                  if (res.ok) onClose();
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm cursor-pointer shadow disabled:opacity-50"
+              >
+                {busy ? 'Đang kết nối Google…' : '🔐 Đăng nhập bằng Google'}
+              </button>
+              {(isEmbedded || needsBrowserLink) && (
+                <a
+                  href={standaloneHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block text-center py-2 px-3 rounded-lg bg-white border border-emerald-400 text-emerald-900 font-bold hover:bg-emerald-100"
+                >
+                  Open in Browser to Sign In (Mở trình duyệt để đăng nhập)
+                </a>
+              )}
+            </div>
+          )}
+
+          {isOfflineMode && onSwitchOfflineRole && !hasOfflineMemberLock && !hasOfflineAdminLock && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
               <div className="font-bold text-amber-950">
                 ⚡ Chế độ Offline (không cần máy chủ)
               </div>
-              <p className="text-amber-900/90 leading-relaxed">
-                Dữ liệu lưu trực tiếp trên thiết bị. Chọn nhanh chế độ sử dụng:
-              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -139,25 +198,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 >
                   👤 Chế độ xem (Thành viên)
                 </button>
-                {!hasOfflineAdminLock && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchOfflineRole('admin');
-                      onClose();
-                    }}
-                    className="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
-                  >
-                    🛡️ Chế độ Quản trị (Sửa &amp; Xuất)
-                  </button>
-                )}
               </div>
             </div>
           )}
 
           <div>
             <label className="block font-bold text-stone-700 mb-1">
-              Nhập mật khẩu Thành viên hoặc Admin:
+              Hoặc nhập mật khẩu Cập nhật thành viên (khi dùng Offline):
             </label>
             <PasswordInput
               value={password}
