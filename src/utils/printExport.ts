@@ -1,4 +1,5 @@
 import { Member } from '../types/genealogy';
+import { assetUrl } from './assetUrl';
 import { layoutPoster, measurePoster, posterChosenOptions, POSTER_MM, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { drawPoster } from './posterDraw';
@@ -743,7 +744,7 @@ function loadBannerImage(): Promise<HTMLImageElement | null> {
       window.clearTimeout(timer);
       resolve(null);
     };
-    img.src = '/images/ui-title-banner.png';
+    img.src = assetUrl('images/ui-title-banner.png');
   });
 }
 
@@ -1126,7 +1127,7 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = '/images/print-frame.webp';
+    img.src = assetUrl('images/print-frame.webp');
   });
   if (frameImg) ctx.drawImage(frameImg, 0, 0, POSTER_MM.w, POSTER_MM.h);
 
@@ -1196,7 +1197,7 @@ export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterO
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = '/images/print-frame.webp';
+    img.src = assetUrl('images/print-frame.webp');
   });
   if (frameImg) ctx.drawImage(frameImg, 0, 0, POSTER_MM.w, POSTER_MM.h);
   drawRowPoster(ctx, layout, members, frameImg, new Date().toLocaleDateString('vi-VN'), { ...opts, khungCoSanChu: khungInCoSanChu() });

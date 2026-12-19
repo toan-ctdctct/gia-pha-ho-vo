@@ -84,16 +84,4 @@
 .zoom-btn { width: 44px; height: 44px; }
 @media (hover: hover) and (pointer: fine) { .zoom-btn { width: 40px; height: 40px; } }
 
-/* Font hẹp cho chữ trong ô phả đồ khổ lớn (lệnh CL 011 lần 3, OFL) */
-@font-face {
-  font-family: 'Barlow Semi Condensed';
-  src: url('/fonts/BarlowSemiCondensed-SemiBold.ttf') format('truetype');
-  font-weight: 600;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Barlow Condensed';
-  src: url('/fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
-  font-weight: 600;
-  font-display: swap;
-}
+/* Font Be Vietnam Pro & Barlow cục bộ được nạp từ index.html bằng đường dẫn tương đối (hỗ trợ Offline & subpath). */

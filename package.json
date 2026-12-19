@@ -8,6 +8,7 @@
     "dev": "vite",
     "validate": "node scripts/validate-csv.mjs",
     "build": "node scripts/validate-csv.mjs && eslint src api && tsc -b && vite build",
+    "build:offline": "node scripts/validate-csv.mjs && node scripts/build-singlefile.mjs",
     "test": "node scripts/run-tests.mjs",
     "preview": "vite preview",
     "lint": "eslint src api",
@@ -21,18 +22,19 @@
     "read-excel-file": "^9.3.28"
   },
   "devDependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
     "@tailwindcss/vite": "^4.0.9",
     "@types/node": "^22.13.5",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
     "dotenv": "^16.4.7",
-    "tailwindcss": "^4.0.9",
-    "typescript": "~5.7.2",
-    "vite": "^6.2.0",
-    "write-excel-file": "^4.1.17",
     "eslint": "9.39.5",
     "eslint-plugin-react-hooks": "5.2.0",
-    "typescript-eslint": "8.76.0"
+    "tailwindcss": "^4.0.9",
+    "typescript": "~5.7.2",
+    "typescript-eslint": "8.76.0",
+    "vite": "^6.2.0",
+    "write-excel-file": "^4.1.17"
   }
 }

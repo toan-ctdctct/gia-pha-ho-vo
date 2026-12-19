@@ -31,9 +31,13 @@ import {
   triggerFileDownload,
 } from '../../utils/csv';
 
+import { hasOfflineAdminLock, hasOfflineMemberLock } from '../../lib/offlineAuth';
+
 interface LoginModalProps {
   open: boolean;
   currentRole: UserRole;
+  isOfflineMode?: boolean;
+  onSwitchOfflineRole?: (role: 'member' | 'admin') => void;
   onLogin: (password: string, asAdmin?: boolean) => Promise<UserRole | null>;
   onLogout: () => void;
   onClose: () => void;
@@ -42,6 +46,8 @@ interface LoginModalProps {
 export const LoginModal: React.FC<LoginModalProps> = ({
   open,
   currentRole,
+  isOfflineMode = false,
+  onSwitchOfflineRole,
   onLogin,
   onLogout,
   onClose,
@@ -114,6 +120,41 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             </div>
           </div>
 
+          {isOfflineMode && onSwitchOfflineRole && !hasOfflineMemberLock && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+              <div className="font-bold text-amber-950">
+                ⚡ Chế độ Offline (không cần máy chủ)
+              </div>
+              <p className="text-amber-900/90 leading-relaxed">
+                Dữ liệu lưu trực tiếp trên thiết bị. Chọn nhanh chế độ sử dụng:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSwitchOfflineRole('member');
+                    onClose();
+                  }}
+                  className="px-3 py-2 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-stone-900 font-bold cursor-pointer"
+                >
+                  👤 Chế độ xem (Thành viên)
+                </button>
+                {!hasOfflineAdminLock && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSwitchOfflineRole('admin');
+                      onClose();
+                    }}
+                    className="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+                  >
+                    🛡️ Chế độ Quản trị (Sửa &amp; Xuất)
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="block font-bold text-stone-700 mb-1">
               Nhập mật khẩu Thành viên hoặc Admin:
@@ -172,6 +213,9 @@ interface AdminBackupModalProps {
   onCheckAdminPassword?: (password?: string) => Promise<boolean>;
   /** Mục 4: ghi lý do xuất bản cuối vào nhật ký (trước khi tải file). */
   onLogFinalExportReasons?: (reasons: FinalExportReason[]) => Promise<void>;
+  /** Chế độ Offline: đánh dấu máy này có chỉnh sửa cục bộ + nút khôi phục CSV gốc. */
+  hasLocalEdits?: boolean;
+  onResetToBundled?: () => void;
   onClose: () => void;
 }
 
@@ -194,6 +238,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   prepareProposed,
   onCheckAdminPassword,
   onLogFinalExportReasons,
+  hasLocalEdits = false,
+  onResetToBundled,
   onClose,
 }) => {
   const csvInputRef = useRef<HTMLInputElement | null>(null);
@@ -227,8 +273,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     const pad = (n: number) => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
     const fileName = finalReasons
-      ? `gia-pha-mau-ban-cuoi-${stamp}.csv`
-      : `gia-pha-mau-${stamp}.csv`;
+      ? `gia-pha-ho-vo-ban-cuoi-${stamp}.csv`
+      : `gia-pha-ho-vo-${stamp}.csv`;
     // Bản cuối: ghi lý do từng người chưa xác nhận vào nhật ký trước.
     if (finalReasons && onLogFinalExportReasons) {
       await onLogFinalExportReasons(finalReasons);
@@ -292,7 +338,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     const jsonContent = serializeBackupJson(members, requests);
     triggerFileDownload(
       jsonContent,
-      `gia-pha-mau-backup-${dateStamp}.json`,
+      `gia-pha-ho-vo-backup-${dateStamp}.json`,
       'application/json;charset=utf-8;'
     );
     setStatusMsg(`✅ Đã xuất bản sao lưu JSON đầy đủ (${members.length} thành viên).`);
@@ -526,6 +572,37 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             </div>
           )}
 
+          {!isSupabaseConfigured && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 space-y-2 text-amber-950">
+              <div className="font-bold text-sm">
+                💾 Chế độ Offline-first 100% (Lưu trực tiếp trên thiết bị)
+              </div>
+              <p className="leading-relaxed">
+                Mọi chỉnh sửa hiện lưu trong bộ nhớ máy này. Để cập nhật cho cả dòng họ hoặc sao lưu
+                lâu dài, hãy bấm <strong>Xuất CSV 26 cột</strong> hoặc <strong>Xuất JSON Sao lưu</strong>{' '}
+                rồi cất lên Google Drive / GitHub.
+              </p>
+              {hasLocalEdits && onResetToBundled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        'Khôi phục lại dữ liệu gốc Họ Võ đóng gói sẵn? Các chỉnh sửa chưa xuất ra file trên máy này sẽ bị xóa.'
+                      )
+                    ) {
+                      onResetToBundled();
+                      setStatusMsg('✅ Đã khôi phục dữ liệu gốc Họ Võ.');
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-400 text-amber-950 font-bold cursor-pointer"
+                >
+                  ↺ Khôi phục dữ liệu gốc Họ Võ
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Export Section */}
           <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5">
             <div className="font-bold text-stone-900 uppercase tracking-wider text-[11px]">
@@ -603,7 +680,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <a
                   href={EXCEL_TEMPLATE_URL}
-                  download="mau-nhap-gia-pha.xlsx"
+                  download="mau-nhap-gia-pha-ho-vo.xlsx"
                   className="min-h-[44px] p-2.5 rounded-xl border border-sky-400 bg-white hover:bg-sky-100 text-sky-950 font-bold flex items-center justify-center gap-1.5 text-sm"
                 >
                   <Download className="w-4 h-4" /> Tải file mẫu

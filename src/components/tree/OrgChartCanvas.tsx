@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { assetUrl } from '../../utils/assetUrl';
 import { confirmerLabel } from '../../utils/confirmation';
 import {
   AlertTriangle,
@@ -689,7 +690,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
           Lệnh 025: hiện cả trên máy tính (cao 64px, căn giữa), vẫn nằm dưới thẻ. */}
       <div className="absolute top-0 left-0 right-0 z-[5] flex justify-center pointer-events-none px-1 sm:pt-1">
         <img
-          src="/images/ui-title-banner.png"
+          src={assetUrl('images/ui-title-banner.png')}
           alt="Gia phả dòng tộc"
           className="w-full sm:w-auto sm:h-16 h-auto object-contain"
           draggable={false}
@@ -1262,7 +1263,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             style={{ height: ROOT_DRAGON_H }}
           >
             <img
-              src="/images/ui-title-banner.png"
+              src={assetUrl('images/ui-title-banner.png')}
               alt="Gia phả dòng tộc"
               className="w-full h-full object-contain bg-[#f7ead0]"
               draggable={false}

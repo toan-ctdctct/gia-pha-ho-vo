@@ -3,6 +3,12 @@ import rawBundledCsv from '../../data/gia-pha-mau.csv?raw';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { loginAttemptsFor, missingLoginEmailVars } from '../lib/loginAccounts';
 import {
+  getInitialOfflineRole,
+  hashText,
+  matchOfflinePassword,
+  verifyOfflineAdminPassword,
+} from '../lib/offlineAuth';
+import {
   AppSettings,
   CSV_COLUMNS,
   ChangeContext,
@@ -64,17 +70,20 @@ import {
   saveGioSelected,
 } from '../utils/gioReminder';
 
-// Khóa localStorage của bản mẫu.
-const LS_MEMBERS_KEY = 'gia_pha_mau_members_v3';
-const LS_REQUESTS_KEY = 'gia_pha_mau_requests_v3';
-const LS_SETTINGS_KEY = 'gia_pha_mau_settings_v2';
-const LS_ROLE_KEY = 'gia_pha_mau_role_v1';
+// Khóa localStorage của bản Offline-first Họ Võ.
+const LS_MEMBERS_KEY = 'gia_pha_ho_vo_members_v1';
+const LS_REQUESTS_KEY = 'gia_pha_ho_vo_requests_v1';
+const LS_SETTINGS_KEY = 'gia_pha_ho_vo_settings_v1';
+const LS_ROLE_KEY = 'gia_pha_ho_vo_role_v1';
+const LS_DATA_HASH_KEY = 'gia_pha_ho_vo_data_hash_v1';
+const LS_LOCAL_EDITS_KEY = 'gia_pha_ho_vo_local_edits_v1';
+const BUNDLED_CSV_HASH = hashText(rawBundledCsv);
 
 const DEFAULT_SETTINGS: AppSettings = {
   id: 'default',
   reminder_email: '',
   reminder_days_before: 3,
-  ten_ho: 'MẪU',
+  ten_ho: 'VÕ',
   cau_doi_trai: 'Phúc Đức Tổ Tiên Gieo Trồng Từ Kiếp Trước',
   cau_doi_phai: 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau',
 };
@@ -82,13 +91,12 @@ const DEFAULT_SETTINGS: AppSettings = {
 /** Chuẩn hóa 1 hàng app_settings (từ Supabase / localStorage / realtime). */
 function normalizeSettings(row: any): AppSettings {
   const days = Number(row?.reminder_days_before);
-  // Bản chia sẻ họ Mẫu: cài đặt trống thì hiện MẪU (đổi trong Cài đặt).
   const rawTenHo = typeof row?.ten_ho === 'string' ? row.ten_ho.trim() : '';
   return {
     id: 'default',
     reminder_email: typeof row?.reminder_email === 'string' ? row.reminder_email : '',
     reminder_days_before: Number.isFinite(days) ? Math.min(30, Math.max(0, Math.round(days))) : 3,
-    ten_ho: !rawTenHo ? 'MẪU' : rawTenHo,
+    ten_ho: !rawTenHo ? 'VÕ' : rawTenHo,
     cau_doi_trai: typeof row?.cau_doi_trai === 'string' ? row.cau_doi_trai : 'Phúc Đức Tổ Tiên Gieo Trồng Từ Kiếp Trước',
     cau_doi_phai: typeof row?.cau_doi_phai === 'string' ? row.cau_doi_phai : 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau',
     updated_at: row?.updated_at,
@@ -325,17 +333,29 @@ export type RealtimeStatus = 'connecting' | 'connected' | 'local' | 'error';
 export function useGenealogyStore() {
   const bundledMembers = useMemo(() => parseMembersCsv(rawBundledCsv), []);
 
+  const [hasLocalEdits, setHasLocalEdits] = useState<boolean>(() => {
+    if (isSupabaseConfigured) return false;
+    try {
+      return localStorage.getItem(LS_LOCAL_EDITS_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
   const [members, setMembers] = useState<Member[]>(() => {
     if (!isSupabaseConfigured) {
       try {
+        const savedHash = localStorage.getItem(LS_DATA_HASH_KEY);
+        const localEdits = localStorage.getItem(LS_LOCAL_EDITS_KEY) === '1';
         const saved = localStorage.getItem(LS_MEMBERS_KEY);
-        if (saved) {
+        // Nếu bản phát hành mới có CSV mới hơn và máy này chưa có sửa cục bộ, tự nạp bản mới.
+        if (saved && (savedHash === BUNDLED_CSV_HASH || localEdits)) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            // Giữ nguyên thứ tự đã lưu (chèn chủ động thắng sắp theo tuổi).
             return parsed.map(normalizeMemberRow);
           }
         }
+        localStorage.setItem(LS_DATA_HASH_KEY, BUNDLED_CSV_HASH);
       } catch {
         // fallback to bundled CSV
       }
@@ -367,7 +387,9 @@ export function useGenealogyStore() {
     return DEFAULT_SETTINGS;
   });
 
-  const [role, setRoleState] = useState<UserRole>('guest');
+  const [role, setRoleState] = useState<UserRole>(() =>
+    isSupabaseConfigured ? 'guest' : getInitialOfflineRole(LS_ROLE_KEY)
+  );
 
   const [editTabUnlocked, setEditTabUnlocked] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
@@ -465,7 +487,12 @@ export function useGenealogyStore() {
     (nextMembers?: Member[], nextRequests?: PendingRequest[], nextSettings?: AppSettings) => {
       if (isSupabaseConfigured) return;
       try {
-        if (nextMembers) localStorage.setItem(LS_MEMBERS_KEY, JSON.stringify(nextMembers));
+        if (nextMembers) {
+          localStorage.setItem(LS_MEMBERS_KEY, JSON.stringify(nextMembers));
+          localStorage.setItem(LS_LOCAL_EDITS_KEY, '1');
+          localStorage.setItem(LS_DATA_HASH_KEY, BUNDLED_CSV_HASH);
+          setHasLocalEdits(true);
+        }
         if (nextRequests) localStorage.setItem(LS_REQUESTS_KEY, JSON.stringify(nextRequests));
         if (nextSettings) localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify(nextSettings));
         broadcastRef.current?.postMessage({ type: 'SYNC_LOCAL' });
@@ -476,25 +503,59 @@ export function useGenealogyStore() {
     []
   );
 
+  const resetToBundledData = useCallback(() => {
+    if (isSupabaseConfigured) return;
+    try {
+      localStorage.removeItem(LS_MEMBERS_KEY);
+      localStorage.removeItem(LS_REQUESTS_KEY);
+      localStorage.removeItem(LS_LOCAL_EDITS_KEY);
+      localStorage.setItem(LS_DATA_HASH_KEY, BUNDLED_CSV_HASH);
+      broadcastRef.current?.postMessage({ type: 'SYNC_LOCAL' });
+    } catch {
+      // ignore
+    }
+    setHasLocalEdits(false);
+    setMembers(bundledMembers);
+    setRequests([]);
+    showToast(`Đã khôi phục dữ liệu gốc Họ Võ (${bundledMembers.length} thành viên).`, 'success');
+  }, [bundledMembers, showToast]);
+
+  const switchOfflineRole = useCallback(
+    (nextRole: 'member' | 'admin') => {
+      if (isSupabaseConfigured) return;
+      setRole(nextRole);
+      showToast(
+        nextRole === 'admin'
+          ? 'Đã chuyển sang chế độ Quản trị Offline (thêm/sửa/xuất-nhập file).'
+          : 'Đã chuyển sang chế độ Thành viên (chỉ xem & tra cứu).',
+        'info'
+      );
+    },
+    [setRole, showToast]
+  );
+
   useEffect(() => {
     if (isSupabaseConfigured) return;
     if (typeof BroadcastChannel === 'undefined') return;
-    const ch = new BroadcastChannel('gia-pha-mau-sync');
+    const ch = new BroadcastChannel('gia-pha-ho-vo-sync');
     broadcastRef.current = ch;
     ch.onmessage = () => {
       try {
         const m = localStorage.getItem(LS_MEMBERS_KEY);
         if (m) setMembers(JSON.parse(m).map(normalizeMemberRow));
+        else setMembers(bundledMembers);
         const r = localStorage.getItem(LS_REQUESTS_KEY);
         if (r) setRequests((JSON.parse(r) as PendingRequest[]).map(normalizePendingRequest));
+        else setRequests([]);
         const s = localStorage.getItem(LS_SETTINGS_KEY);
         if (s) setSettings(normalizeSettings(JSON.parse(s)));
+        setHasLocalEdits(localStorage.getItem(LS_LOCAL_EDITS_KEY) === '1');
       } catch {
         // ignore
       }
     };
     return () => ch.close();
-  }, []);
+  }, [bundledMembers]);
 
   // Supabase Initial Fetch + Real-time Subscriptions
   useEffect(() => {
@@ -1497,9 +1558,20 @@ export function useGenealogyStore() {
   // Lần thử sai không làm mất phiên đang có. asAdmin = true: chỉ thử Admin.
   const loginWithPassword = useCallback(
     async (password: string, asAdmin?: boolean): Promise<UserRole | null> => {
-      if (!supabase) return null;
       const pw = password.trim();
       if (!pw) return null;
+      if (!supabase) {
+        const offlineRole = matchOfflinePassword(pw, asAdmin);
+        if (!offlineRole) return null;
+        setRole(offlineRole);
+        showToast(
+          offlineRole === 'admin'
+            ? 'Đã mở quyền Quản trị Offline (thêm/sửa/xuất-nhập file).'
+            : 'Đã vào chế độ Thành viên Họ Võ (chỉ xem).',
+          'success',
+        );
+        return offlineRole;
+      }
       const attempts = loginAttemptsFor(asAdmin);
       const missing = missingLoginEmailVars(asAdmin);
       if (attempts.length === 0) {
@@ -1557,7 +1629,8 @@ export function useGenealogyStore() {
    */
   const checkAdminPassword = useCallback(
     async (password?: string): Promise<boolean> => {
-      if (role !== 'admin' || !supabase) return false;
+      if (role !== 'admin') return false;
+      if (!supabase) return verifyOfflineAdminPassword(password);
       const pw = (password ?? '').trim();
       if (!pw) return false;
       const { data: userData } = await supabase.auth.getUser();
@@ -2969,6 +3042,9 @@ export function useGenealogyStore() {
     loading,
     realtimeStatus,
     isSupabaseConfigured,
+    hasLocalEdits,
+    resetToBundledData,
+    switchOfflineRole,
     supabaseNeedsSeed,
     undoStack,
     toast,

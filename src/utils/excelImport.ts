@@ -6,11 +6,12 @@
 import type { Member } from '../types/genealogy';
 import { boDau, writeTenBoMarker } from './lineage';
 import { parseCSV } from './csv';
+import { assetUrl } from './assetUrl';
 
 export const EXCEL_MAX_BYTES = 2 * 1024 * 1024;
 export const EXCEL_MAX_ROWS = 5000;
 export const EXCEL_SHEET_NAME = 'NhapGiaPha';
-export const EXCEL_TEMPLATE_URL = '/mau/mau-nhap-gia-pha.xlsx';
+export const EXCEL_TEMPLATE_URL = assetUrl('mau/mau-nhap-gia-pha-ho-vo.xlsx');
 
 type ColKey =
   | 'stt'

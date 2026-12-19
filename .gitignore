@@ -7,6 +7,8 @@
 *secret*
 node_modules/
 dist/
+dist-single/
+dist-offline/
 .vercel/
 *.tsbuildinfo
 *.bak
@@ -15,4 +17,5 @@ data/*
 !data/gia-pha-mau.csv
 *.xlsx
 !public/mau/mau-nhap-gia-pha.xlsx
+!public/mau/mau-nhap-gia-pha-ho-vo.xlsx
 *.xls

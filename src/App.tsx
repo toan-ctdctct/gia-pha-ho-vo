@@ -58,6 +58,7 @@ import { motherConfirmNote } from './utils/motherProposal';
 import { encodeWifeOrder, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE, wivesOfHusband } from './utils/wifeOrder';
 import { daysLeftLabel, upcomingAnniversaries } from './utils/lunar';
 import { membersForTree } from './utils/printVisibility';
+import { assetUrl } from './utils/assetUrl';
 
 export function App() {
   const store = useGenealogyStore();
@@ -424,14 +425,14 @@ export function App() {
       <div className="h-dvh w-screen flex flex-col items-center justify-center overflow-hidden bg-[#f7ead0] text-stone-900 px-4">
         <div className="relative w-full max-w-xl">
           <img
-            src="/images/ui-title-banner.png"
-            alt="Gia phả dòng tộc"
+            src={assetUrl('images/ui-title-banner.png')}
+            alt="Gia phả dòng tộc Họ Võ"
             className="w-full h-auto rounded-xl shadow-lg border-2 border-amber-700/40"
           />
         </div>
         <div className="mt-6 max-w-md w-full bg-white/85 backdrop-blur border border-amber-900/25 rounded-2xl shadow-xl p-6 text-center">
           <h1 className="font-display font-bold text-xl text-red-900">
-            Gia phả dòng tộc
+            Gia Phả Dòng Tộc Họ {store.settings.ten_ho?.trim() || 'Võ'}
           </h1>
           <p className="mt-2 text-sm text-stone-600 leading-relaxed">
             Phả đồ chỉ dành cho người trong họ. Vui lòng nhập mật khẩu Thành viên
@@ -451,6 +452,8 @@ export function App() {
         <LoginModal
           open={loginModalOpen}
           currentRole={store.role}
+          isOfflineMode={!store.isSupabaseConfigured}
+          onSwitchOfflineRole={store.switchOfflineRole}
           onLogin={store.loginWithPassword}
           onLogout={store.logout}
           onClose={() => setLoginModalOpen(false)}
@@ -533,7 +536,7 @@ export function App() {
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400/15 border border-amber-300/60 flex items-center justify-center font-serif font-extrabold text-amber-300 text-base sm:text-lg shrink-0 shadow-inner">
               {/* VITE_CHU_HUY_HIEU đặt chữ riêng trên huy hiệu; trống thì lấy chữ đầu Tên họ. */}
               {((import.meta.env.VITE_CHU_HUY_HIEU as string | undefined) ?? '').trim() ||
-                (store.settings.ten_ho?.trim() || 'MẪU').charAt(0).toUpperCase()}
+                (store.settings.ten_ho?.trim() || 'VÕ').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -555,7 +558,7 @@ export function App() {
                   title={
                     store.realtimeStatus === 'connected'
                       ? 'Đã kết nối đồng bộ tức thì Supabase Real-time'
-                      : 'Chế độ Offline/Local (Điền VITE_SUPABASE_URL & KEY vào .env để đồng bộ đám mây)'
+                      : 'Chế độ Offline-first 100% — Dữ liệu lưu trực tiếp trên thiết bị, không cần mạng'
                   }
                 >
                   {store.realtimeStatus === 'connected' ? (
@@ -564,7 +567,7 @@ export function App() {
                     </>
                   ) : (
                     <>
-                      <WifiOff className="w-3 h-3 text-amber-300" /> Local ({store.members.length})
+                      <WifiOff className="w-3 h-3 text-amber-300" /> Offline ({store.members.length})
                     </>
                   )}
                 </span>
@@ -1500,6 +1503,8 @@ export function App() {
             onLogFinalExportReasons={(reasons) =>
               store.logFinalExportReasons(reasons, store.editorName).then(() => undefined)
             }
+            hasLocalEdits={store.hasLocalEdits}
+            onResetToBundled={store.resetToBundledData}
             onClose={() => setBackupModalOpen(false)}
           />
 
@@ -1532,6 +1537,8 @@ export function App() {
       <LoginModal
         open={loginModalOpen}
         currentRole={store.role}
+        isOfflineMode={!store.isSupabaseConfigured}
+        onSwitchOfflineRole={store.switchOfflineRole}
         onLogin={store.loginWithPassword}
         onLogout={store.logout}
         onClose={() => setLoginModalOpen(false)}

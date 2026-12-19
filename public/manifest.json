@@ -1,23 +1,23 @@
 {
-  "id": "/",
-  "name": "Gia Phả Dòng Tộc",
-  "short_name": "Gia Phả Dòng Tộc",
-  "description": "Ứng dụng quản lý và tra cứu gia phả dòng tộc Dòng Tộc dạng Org Chart real-time",
-  "start_url": "/",
-  "scope": "/",
+  "id": "./",
+  "name": "Gia Phả Dòng Tộc Họ Võ",
+  "short_name": "Gia Phả Họ Võ",
+  "description": "Ứng dụng tra cứu và quản lý Gia Phả Dòng Tộc Họ Võ — cài đặt PWA trên iPhone/Android, chạy Offline 100%",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#fdf8ef",
   "theme_color": "#991b1b",
   "orientation": "any",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
