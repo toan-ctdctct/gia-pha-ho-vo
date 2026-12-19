@@ -142,7 +142,7 @@ export function ConfirmationPage({
               <input
                 value={byName}
                 onChange={(e) => setByName(e.target.value)}
-                placeholder="VD: Mẫu Văn An"
+                placeholder="VD: Võ Văn An"
                 className="mt-1 w-full px-3 py-2 rounded-lg border border-stone-300 bg-white"
               />
             </label>

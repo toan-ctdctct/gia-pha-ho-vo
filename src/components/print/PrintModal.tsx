@@ -538,7 +538,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') setTabooSearched(tabooQuery);
                 }}
-                placeholder="Ví dụ: Mẫu Văn Chính 01…"
+                placeholder="Ví dụ: Võ Văn An…"
                 className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-sm"
               />
               <button

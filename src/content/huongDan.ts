@@ -13,7 +13,7 @@ export const HUONG_DAN_LAN_DAU: BuocHuongDan[] = [
   {
     tieuDe: '1. Tìm mình trên cây',
     noiDung: 'Gõ tên mình hoặc tên bố vào ô tìm ở trên cùng. Gõ không dấu cũng được.',
-    viDu: 'Ví dụ: gõ "nguyen van an" là ra NGUYỄN VĂN AN.',
+    viDu: 'Ví dụ: gõ "vo van an" là ra VÕ VĂN AN.',
   },
   {
     tieuDe: '2. Xem và xác nhận',

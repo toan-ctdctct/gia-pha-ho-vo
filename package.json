@@ -1,9 +1,9 @@
 {
-  "name": "gia-pha-tree",
+  "name": "gia-pha-ho-vo",
   "private": true,
   "version": "1.1.0",
   "type": "module",
-  "description": "Ứng dụng gia phả dòng tộc (bản chia sẻ, dữ liệu mẫu)",
+  "description": "Ứng dụng Gia Phả Dòng Tộc Họ Võ — PWA Offline-first 100%, tra cứu xưng hô, lịch giỗ và in phả đồ 120x240",
   "scripts": {
     "dev": "vite",
     "validate": "node scripts/validate-csv.mjs",

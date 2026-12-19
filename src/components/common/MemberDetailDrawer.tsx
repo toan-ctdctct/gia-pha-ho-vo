@@ -873,7 +873,7 @@ export function MemberDetailDrawer({
                     autoFocus
                     value={confirmName}
                     onChange={(e) => setConfirmName(e.target.value)}
-                    placeholder={askName === 'revoke' ? (editorName || 'Tên Admin') : 'Gõ tên bạn, VD: Mẫu Văn An'}
+                    placeholder={askName === 'revoke' ? (editorName || 'Tên Admin') : 'Gõ tên bạn, VD: Võ Văn An'}
                     aria-label={askName === 'revoke' ? 'Tên Admin' : 'Tên người xác nhận'}
                     className="flex-1 min-w-[180px] px-3 py-2 rounded-lg border-2 border-amber-400 bg-white text-base"
                   />

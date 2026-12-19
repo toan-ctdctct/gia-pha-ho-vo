@@ -850,7 +850,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                     required
                     value={senderName}
                     onChange={(e) => setSenderName(e.target.value)}
-                    placeholder="VD: Mẫu Văn An (chi 2, Đời 7)"
+                    placeholder="VD: Võ Văn An (chi 2, Đời 7)"
                     className="w-full px-3 py-1.5 border border-stone-300 rounded-lg bg-white"
                   />
                 </div>
@@ -1046,7 +1046,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                               : col === 'ngay_mat'
                               ? 'VD: 1903'
                               : col === 'ho_ten'
-                              ? 'VD: MẪU VĂN AN'
+                              ? 'VD: VÕ VĂN AN'
                               : col === 'biet_danh'
                               ? 'VD: Cụ Cả, ông Tư, tên ở nhà'
                               : col === 'noi_an_tang'
