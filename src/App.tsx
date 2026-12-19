@@ -22,6 +22,7 @@ import {
   X,
   HelpCircle,
   UserPlus,
+  ClipboardList,
 } from 'lucide-react';
 import { AdminBranchEditorTab } from './components/admin/AdminBranchEditorTab';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -33,6 +34,7 @@ import {
   LoginModal,
   PwaInstallModal,
 } from './components/modals/AuthAndBackupModal';
+import { FamilyIntakeModal } from './components/modals/FamilyIntakeModal';
 import { KinshipModal } from './components/modals/KinshipModal';
 import { LunarCalendarModal } from './components/modals/LunarCalendarModal';
 import { MemberDetailDrawer } from './components/common/MemberDetailDrawer';
@@ -135,6 +137,13 @@ export function App() {
     directEditState, setDirectEditState, deferredInstallPrompt, setDeferredInstallPrompt,
     pwaModalOpen, setPwaModalOpen, guideOpen, setGuideOpen,
   } = useAppModals();
+  const [familyIntakeOpen, setFamilyIntakeOpen] = useState<boolean>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('phieu') === '1';
+    } catch {
+      return false;
+    }
+  });
   useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault();
@@ -673,6 +682,18 @@ export function App() {
           {headerCollapsed && (
             <button
               type="button"
+              onClick={() => setFamilyIntakeOpen(true)}
+              className="order-2 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+              title="Mở phiếu khai thông tin hộ gia đình để sao chép gửi Zalo cho trưởng họ"
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              Khai gia đình
+            </button>
+          )}
+
+          {headerCollapsed && (
+            <button
+              type="button"
               onClick={() => setGuideOpen(true)}
               className="order-2 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-50 border border-white/15 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
               title="Hướng dẫn dùng app"
@@ -715,6 +736,17 @@ export function App() {
                   {filteredMembers.length}
                 </span>
               )}
+            </button>
+
+            {/* Family Intake Form for collecting genealogy info via Zalo */}
+            <button
+              type="button"
+              onClick={() => setFamilyIntakeOpen(true)}
+              className="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/60 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+              title="Mở phiếu khai thông tin hộ gia đình để gửi Zalo cho trưởng họ"
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Khai gia đình</span>
             </button>
 
             {/* Lunar Death Anniversary Calendar */}
@@ -1355,6 +1387,13 @@ export function App() {
       />
 
       {/* Modals */}
+      <FamilyIntakeModal
+        open={familyIntakeOpen}
+        tenHo={store.settings.ten_ho}
+        onClose={() => setFamilyIntakeOpen(false)}
+        showToast={store.showToast}
+      />
+
       <LunarCalendarModal
         open={lunarModalOpen}
         members={store.members}
