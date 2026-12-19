@@ -1358,6 +1358,7 @@ export function App() {
       <LunarCalendarModal
         open={lunarModalOpen}
         members={store.members}
+        tenHo={store.settings.ten_ho}
         onClose={() => setLunarModalOpen(false)}
         onSelectMember={(m) => jumpAndFocusMember(m, true)}
         gioSelectedIds={store.gioSelectedIds}

@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, ChevronDown, ChevronUp, Flame, Search, X } from 'lucide-react';
+import { Calendar, Check, ChevronDown, ChevronUp, Copy, Flame, MessageCircle, Search, X } from 'lucide-react';
 import { Member } from '../../types/genealogy';
 import { buildLunarAnniversaryCalendar, LUNAR_MONTH_NAMES } from '../../utils/genealogyRules';
 import type { GioRemindDays } from '../../utils/gioReminder';
+import { buildZaloGioMessage } from '../../utils/zaloGioMessage';
 import { GioReminderPanel } from '../common/GioReminderPanel';
 
 interface LunarCalendarModalProps {
   open: boolean;
   members: Member[];
+  tenHo?: string;
   onClose: () => void;
   onSelectMember: (member: Member) => void;
   /** Nhắc giỗ cá nhân (lưu localStorage trên máy). */
@@ -23,6 +25,7 @@ interface LunarCalendarModalProps {
 export const LunarCalendarModal: React.FC<LunarCalendarModalProps> = ({
   open,
   members,
+  tenHo = 'VÕ',
   onClose,
   onSelectMember,
   gioSelectedIds = [],
@@ -36,13 +39,57 @@ export const LunarCalendarModal: React.FC<LunarCalendarModalProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
   const [query, setQuery] = useState('');
   const [showMissing, setShowMissing] = useState(false);
+  const [zaloDays, setZaloDays] = useState<7 | 30 | 60>(30);
+  const [zaloCopied, setZaloCopied] = useState(false);
+  const [showZaloPreview, setShowZaloPreview] = useState(false);
 
   const { byMonth, missingLunarDate } = useMemo(
     () => buildLunarAnniversaryCalendar(members),
     [members]
   );
 
+  const zaloMessage = useMemo(
+    () => buildZaloGioMessage(members, zaloDays, tenHo),
+    [members, zaloDays, tenHo]
+  );
+
   if (!open) return null;
+
+  const handleCopyZalo = async () => {
+    const text = zaloMessage.text;
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setZaloCopied(true);
+      showToast?.('Đã sao chép tin nhắc giỗ — mở Zalo và bấm Dán để gửi cho cả họ!', 'success');
+      window.setTimeout(() => setZaloCopied(false), 3000);
+    } else {
+      setShowZaloPreview(true);
+      showToast?.('Hãy bấm giữ vào khung xem trước để sao chép tin gửi Zalo.', 'info');
+    }
+  };
 
   const totalWithLunar = Object.values(byMonth).reduce((sum, list) => sum + list.length, 0);
   const qLower = query.trim().toLocaleLowerCase('vi-VN');
@@ -106,6 +153,79 @@ export const LunarCalendarModal: React.FC<LunarCalendarModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* 1-tap Zalo Group Announcement Panel */}
+          <section className="rounded-xl border border-sky-300 bg-sky-50/80 p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 font-bold text-sky-950 text-sm">
+                <MessageCircle className="w-4 h-4 text-sky-700" />
+                Tạo tin nhắc giỗ gửi nhóm Zalo
+              </h3>
+              <div className="flex items-center gap-1.5 text-xs">
+                {([7, 30, 60] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setZaloDays(d)}
+                    className={`px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                      zaloDays === d
+                        ? 'bg-sky-700 text-white border-sky-700'
+                        : 'bg-white text-sky-950 border-sky-300 hover:bg-sky-100'
+                    }`}
+                  >
+                    {d} ngày tới
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-sky-950/90 leading-relaxed">
+              {zaloMessage.items.length > 0 ? (
+                <>
+                  Có <strong>{zaloMessage.items.length} ngày giỗ</strong> trong {zaloDays} ngày tới
+                  (đã tự đổi sẵn sang ngày Dương lịch). Bấm nút dưới để sao chép rồi dán thẳng vào
+                  nhóm Zalo dòng họ.
+                </>
+              ) : (
+                <>
+                  Không có ngày giỗ nào trong {zaloDays} ngày tới. Bạn có thể chọn{' '}
+                  <strong>30 ngày tới</strong> hoặc <strong>60 ngày tới</strong> để xem xa hơn.
+                </>
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyZalo()}
+                className="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              >
+                {zaloCopied ? (
+                  <>
+                    <Check className="w-4 h-4" /> Đã sao chép! Mở Zalo bấm Dán
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" /> Sao chép tin nhắc giỗ gửi Zalo
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowZaloPreview((v) => !v)}
+                className="px-3 py-2 rounded-xl border border-sky-300 bg-white hover:bg-sky-100 text-sky-950 text-xs font-semibold cursor-pointer"
+              >
+                {showZaloPreview ? 'Ẩn xem trước' : 'Xem trước nội dung'}
+              </button>
+            </div>
+            {showZaloPreview && (
+              <textarea
+                readOnly
+                value={zaloMessage.text}
+                rows={Math.min(12, Math.max(4, zaloMessage.text.split('\n').length + 1))}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full rounded-lg border border-sky-200 bg-white p-2.5 text-xs text-stone-800 font-sans leading-relaxed"
+              />
+            )}
+          </section>
+
           {onToggleGioSelected && onClearGioSelected && onGioRemindDaysChange && (
             <GioReminderPanel
               members={members}
