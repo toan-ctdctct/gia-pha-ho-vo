@@ -535,8 +535,8 @@ export function App() {
     <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[#fdf8ef] text-stone-900">
       {/* Top Heritage Header */}
       <header
-        className={`sticky top-0 bg-gradient-to-r from-red-950 via-red-900 to-red-950 text-amber-50 border-b-2 border-amber-500/60 px-3 sm:px-5 shadow-md shrink-0 z-30 ${
-          headerCollapsed ? 'py-1.5' : 'py-2 sm:py-2.5'
+        className={`sticky top-0 bg-gradient-to-r from-red-950 via-red-900 to-red-950 text-amber-50 border-b-2 border-amber-500/60 px-3 sm:px-5 shadow-md shrink-0 z-30 safe-top-header ${
+          headerCollapsed ? 'pb-2' : 'pb-2.5 sm:pb-3'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">

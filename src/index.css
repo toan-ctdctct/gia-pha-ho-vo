@@ -84,4 +84,9 @@
 .zoom-btn { width: 44px; height: 44px; }
 @media (hover: hover) and (pointer: fine) { .zoom-btn { width: 40px; height: 40px; } }
 
+/* Đẩy thanh tiêu đề xuống dưới tai thỏ / Dynamic Island trên iPhone PWA */
+.safe-top-header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+}
+
 /* Font Be Vietnam Pro & Barlow cục bộ được nạp từ index.html bằng đường dẫn tương đối (hỗ trợ Offline & subpath). */
