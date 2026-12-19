@@ -1,39 +1,32 @@
-# Hướng Dẫn Sử Dụng — Gia Phả Dòng Tộc Họ Võ (Offline-First)
+# Hướng Dẫn Sử Dụng — Gia Phả Dòng Tộc Họ Võ
 
-Ứng dụng quản lý và tra cứu gia phả dòng tộc **Họ Võ**, hoạt động theo mô hình **Offline-first 100%** (cài trực tiếp trên iPhone/Android/Máy tính, không cần máy chủ database).
+Ứng dụng quản lý và tra cứu gia phả dòng tộc **Họ Võ**, kết hợp **trực tuyến thời gian thực (Google Cloud)** và **Offline-First 100%** (cài trực tiếp lên màn hình chính iPhone/Android/Máy tính, xem được cả khi mất mạng).
 
-- **Đường link ứng dụng:** https://toan-ctdctct.github.io/gia-pha-ho-vo/
-- **Link phiếu khai hộ gia đình (gửi các nhà qua Zalo):** https://toan-ctdctct.github.io/gia-pha-ho-vo/?phieu=1
-
-## Ưu điểm nổi bật
-- **Chạy Offline 100% trên iPhone, Android và máy tính:** Toàn bộ giao diện, font tiếng Việt, khung in 120×240 và dữ liệu gia phả đều lưu sẵn trên thiết bị sau lần mở đầu tiên.
-- **Không bao giờ mất dữ liệu:** Dữ liệu gốc luôn lưu riêng ở file CSV/Excel trên Google Drive và GitHub; có thêm bản dự phòng **1 file `.html` độc lập** (`gia-pha-ho-vo-offline.html`) mở xem được mãi mãi không cần internet.
-- **Tự động cập nhật:** Khi cập nhật dữ liệu mới của Họ Võ lên web, máy con cháu mở lại lúc có mạng sẽ tự nhận bản mới nhất mà không cần cài lại app.
+- **Đường link chính (cài lên điện thoại & xem phả đồ):** https://gia-pha-ho-vo.cloud.run
+- **Link mở thẳng Phiếu khai hộ gia đình (gửi vào nhóm Zalo):** https://gia-pha-ho-vo.cloud.run/?phieu=1
+- **Link dự phòng (GitHub Pages):** https://toan-ctdctct.github.io/gia-pha-ho-vo/
+- **Người tổng hợp & Quản trị:** Võ Song Toàn (con ông Võ Văn Hoàn) — Zalo: 0983570785
 
 ---
 
-## Cách thu thập và cập nhật dữ liệu Họ Võ
+## Cơ chế hoạt động (Online + Offline song song)
 
-### 1. Thu thập thông tin từ nhiều gia đình
-Bộ mẫu đã có sẵn trong thư mục Google Drive **Gia Pha Ho Vo (Offline-First)**:
-- **Cho người dùng điện thoại/Zalo:** Gửi link https://toan-ctdctct.github.io/gia-pha-ho-vo/?phieu=1 hoặc copy mẫu trong `Mau-Tin-Nhan-Zalo-Thu-Thap-Gia-Pha-Ho-Vo.txt`.
-- **Cho các cụ viết tay:** In file Word `Phieu-Khai-Gia-Pha-Ho-Gia-Dinh-Ho-Vo.docx` (khổ A4).
-- **Cho trưởng chi dùng máy tính:** Dùng file Excel `mau-nhap-gia-pha-ho-vo.xlsx`.
+1. **Khi có mạng (Online):**
+   - Mọi người mở app tự động tải phả đồ mới nhất, **Bảng tin dòng họ** (Mới sinh / Mới mất / Tin họ) và **Nhắc giỗ 4 mốc** (Trước 1 ngày / 1 tuần / 1 tháng / 3 tháng).
+   - Người nhà điền **Phiếu khai hộ gia đình** (kèm ảnh chân dung từ điện thoại) và bấm **"Gửi trực tiếp về cho Võ Song Toàn"** — phiếu chạy thẳng lên máy chủ về hộp duyệt của Quản trị.
+   - Anh Võ Song Toàn đăng nhập bằng Google (`vosongtoan1985st@gmail.com`) để mở **Hộp phiếu chờ duyệt**, bấm **"Chấp nhận & Đưa lên phả đồ"** hoặc đăng **Tin mới sinh / Mới mất** — toàn bộ dòng họ mở app sẽ thấy cập nhật ngay lập tức.
+2. **Khi mất mạng (Offline):**
+   - Sau lần mở đầu tiên, toàn bộ giao diện, phông chữ tiếng Việt, cây gia phả, lịch giỗ và bộ tra cứu xưng hô đã được lưu sẵn trong bộ nhớ điện thoại.
+   - Dù về quê, ra nghĩa trang hay đi vùng không có sóng 4G/Wi-Fi, mọi người vẫn mở biểu tượng app trên màn hình chính để xem cây phả đồ, tìm tên, xem ngày giỗ và tính xưng hô bình thường.
+   - Riêng nút **Gửi phiếu trực tiếp**, **Nhận cập nhật mới** và **Đăng nhập quản trị Google** cần có mạng; khi mất mạng vẫn có thể bấm **Sao chép** phiếu để gửi Zalo sau.
+3. **Không bao giờ mất dữ liệu:**
+   - Dữ liệu đồng thời được bảo vệ ở 3 nơi: **Google Cloud Firestore** (chạy trực tuyến), **Google Drive** (bản sao lưu CSV/Excel + file 1 tệp `gia-pha-ho-vo-offline.html` mở được mãi mãi không cần mạng), và **GitHub**.
 
-### 2. Nhập / chỉnh sửa và sao lưu
-- Sửa trực tiếp trong app (chế độ Quản trị Offline) hoặc nạp file Excel qua mục **Sao lưu / Nhập xuất** (có màn hình So sánh trước khi lưu).
-- Bấm **Xuất CSV 26 cột** hoặc **Xuất JSON Sao lưu** để cất giữ bản mới nhất lên Google Drive.
+---
 
-### 3. Bảo vệ bằng mật khẩu (tùy chọn khi phát hành rộng rãi)
-Có thể đặt biến môi trường (trong GitHub Actions Secrets / Variables) để khóa quyền sửa hoặc khóa cả họ:
-- `VITE_OFFLINE_DEFAULT_ROLE=member` — Con cháu mở app vào thẳng chế độ Thành viên (chỉ xem).
-- `VITE_OFFLINE_ADMIN_PASS=...` — Mật khẩu mở quyền Quản trị.
-- `VITE_OFFLINE_MEMBER_PASS=...` — (Tùy chọn) Bắt buộc nhập mật khẩu dòng họ mới xem được cây phả đồ.
-
-### 4. Lệnh đóng gói cục bộ (nếu cần)
-```bash
-npm install
-npm run validate       # Kiểm tra lỗi R1–R9 trên data/gia-pha-mau.csv
-npm run build          # Đóng gói bản Web PWA Offline-first vào dist/
-npm run build:offline  # Đóng gói 1 file HTML duy nhất vào dist-offline/gia-pha-ho-vo-offline.html
-```
+## Bộ mẫu thu thập thông tin trong Google Drive
+Thư mục Google Drive **Gia Pha Ho Vo (Offline-First)** gồm đầy đủ:
+- **Gửi điện thoại / Zalo:** `Mau-Tin-Nhan-Zalo-Thu-Thap-Gia-Pha-Ho-Vo.txt` (chứa sẵn link `https://gia-pha-ho-vo.cloud.run/?phieu=1`).
+- **In giấy A4 cho các cụ viết tay:** `Phieu-Khai-Gia-Pha-Ho-Gia-Dinh-Ho-Vo.docx`.
+- **Trưởng chi nhập trên máy tính:** `mau-nhap-gia-pha-ho-vo.xlsx` và `gia-pha-ho-vo-mau.csv`.
+- **Bản dự phòng 1 file chạy vĩnh viễn không cần mạng:** `gia-pha-ho-vo-offline.html`.
