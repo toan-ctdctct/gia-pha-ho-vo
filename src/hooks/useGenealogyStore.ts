@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { loginAttemptsFor, missingLoginEmailVars } from '../lib/loginAccounts';
 import {
   getInitialOfflineRole,
+  hasOfflineMemberLock,
   hashText,
   matchOfflinePassword,
   verifyOfflineAdminPassword,
@@ -1644,9 +1645,19 @@ export function useGenealogyStore() {
   );
 
   const logout = useCallback(async () => {
-    if (supabase) await supabase.auth.signOut();
-    setRole('guest');
-    showToast('Đã đăng xuất, phả đồ đã khóa lại.', 'info');
+    if (supabase) {
+      await supabase.auth.signOut();
+      setRole('guest');
+      showToast('Đã đăng xuất, phả đồ đã khóa lại.', 'info');
+      return;
+    }
+    if (hasOfflineMemberLock) {
+      setRole('guest');
+      showToast('Đã đăng xuất, phả đồ đã khóa lại.', 'info');
+    } else {
+      setRole('member');
+      showToast('Đã khóa quyền cập nhật — quay về chế độ Chỉ xem.', 'info');
+    }
   }, [setRole, showToast]);
 
   // Lưu app_settings lên Supabase (hoặc local). Nếu cột nhắc giỗ chưa có

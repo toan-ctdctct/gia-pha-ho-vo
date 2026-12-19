@@ -39,6 +39,14 @@ interface ChildEntry {
   ngayGioAm: string;
   voChongVaGhiChu: string;
   photo: PhotoPick | null;
+  // Con dâu / Con rể (nếu con đã lập gia đình)
+  hasSpouse: boolean;
+  spouseName: string;
+  spouseBirth: string;
+  spouseStatus: 'con_song' | 'da_mat';
+  spouseGioAm: string;
+  spouseNote: string;
+  spousePhoto: PhotoPick | null;
 }
 
 interface FamilyIntakeModalProps {
@@ -71,6 +79,13 @@ const emptyChild = (): ChildEntry => ({
   ngayGioAm: '',
   voChongVaGhiChu: '',
   photo: null,
+  hasSpouse: false,
+  spouseName: '',
+  spouseBirth: '',
+  spouseStatus: 'con_song',
+  spouseGioAm: '',
+  spouseNote: '',
+  spousePhoto: null,
 });
 
 async function copyTextSafe(text: string): Promise<boolean> {
@@ -209,6 +224,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
     });
     children.forEach((c) => {
       if (c.photo) list.push(c.photo);
+      if (c.spousePhoto) list.push(c.spousePhoto);
     });
     return list;
   }, [boPhoto, mePhoto, chuHoPhoto, spouses, children]);
@@ -278,8 +294,8 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
       });
     }
 
-    const validChildren = children.filter((c) => c.hoTen.trim() || c.photo);
-    lines.push('', `4. CÁC CON TỪ LỚN ĐẾN BÉ (${validChildren.length}):`);
+    const validChildren = children.filter((c) => c.hoTen.trim() || c.photo || c.spouseName.trim());
+    lines.push('', `4. CÁC CON TỪ LỚN ĐẾN BÉ & CON DÂU / CON RỂ (${validChildren.length}):`);
     if (validChildren.length === 0) {
       lines.push('- Chưa ghi');
     } else {
@@ -293,6 +309,19 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
           c.photo ? `[Có ảnh: ${c.photo.file.name}]` : '',
         ].filter(Boolean);
         lines.push(`- ${parts.join(' | ')}`);
+
+        if (c.hasSpouse && (c.spouseName.trim() || c.spousePhoto)) {
+          const roleLabel = c.gioiTinh === 'Nam' ? 'Con dâu (vợ)' : 'Con rể (chồng)';
+          const spParts = [
+            `${roleLabel}: ${c.spouseName.trim() || '—'}`,
+            c.spouseBirth.trim() ? `Sinh: ${c.spouseBirth.trim()}` : '',
+            c.spouseStatus === 'da_mat' ? 'Đã mất' : 'Còn sống',
+            c.spouseStatus === 'da_mat' && c.spouseGioAm.trim() ? `Giỗ ${c.spouseGioAm.trim()} ÂL` : '',
+            c.spouseNote.trim() ? `(${c.spouseNote.trim()})` : '',
+            c.spousePhoto ? `[Có ảnh: ${c.spousePhoto.file.name}]` : '',
+          ].filter(Boolean);
+          lines.push(`    + ${spParts.join(' | ')}`);
+        }
       });
     }
 
@@ -894,10 +923,12 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
             ))}
           </section>
 
-          {/* 4. Danh sách các con */}
+          {/* 4. Danh sách các con & Con dâu / Con rể */}
           <section className="bg-white rounded-xl border border-stone-200 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="font-bold text-red-900">4. Các con (ghi từ lớn đến bé)</div>
+              <div className="font-bold text-red-900">
+                4. Các con (từ lớn đến bé) &amp; Con dâu / Con rể
+              </div>
               <button
                 type="button"
                 onClick={() => setChildren((prev) => [...prev, emptyChild()])}
@@ -915,6 +946,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                       type="button"
                       onClick={() => {
                         if (c.photo) URL.revokeObjectURL(c.photo.previewUrl);
+                        if (c.spousePhoto) URL.revokeObjectURL(c.spousePhoto.previewUrl);
                         setChildren((prev) => prev.filter((_, i) => i !== idx));
                       }}
                       className="text-rose-700 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
@@ -1001,7 +1033,7 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                         )
                       )
                     }
-                    placeholder="Vợ/chồng của con, con nuôi, liệt sỹ, ghi chú..."
+                    placeholder="Ghi chú (con nuôi, liệt sỹ, nghề nghiệp...)"
                     className={`${c.trangThai === 'da_mat' ? '' : 'sm:col-span-2'} px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white`}
                   />
                 </div>
@@ -1018,6 +1050,132 @@ export const FamilyIntakeModal: React.FC<FamilyIntakeModalProps> = ({
                     setChildren((prev) => prev.map((it, i) => (i === idx ? { ...it, photo: null } : it)));
                   }}
                 />
+
+                {/* Khai Con dâu / Con rể (tích khi con đã lập gia đình) */}
+                <div className="pt-1 border-t border-stone-200/80">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-red-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={c.hasSpouse}
+                      onChange={(e) =>
+                        setChildren((prev) =>
+                          prev.map((it, i) =>
+                            i === idx ? { ...it, hasSpouse: e.target.checked } : it
+                          )
+                        )
+                      }
+                      className="w-4 h-4 accent-red-800 cursor-pointer"
+                    />
+                    Đã lập gia đình — khai thêm{' '}
+                    {c.gioiTinh === 'Nam' ? 'Con dâu (vợ)' : 'Con rể (chồng)'}
+                  </label>
+
+                  {c.hasSpouse && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-amber-50/70 border border-amber-200 space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={c.spouseName}
+                          onChange={(e) =>
+                            setChildren((prev) =>
+                              prev.map((it, i) =>
+                                i === idx ? { ...it, spouseName: e.target.value } : it
+                              )
+                            )
+                          }
+                          placeholder={
+                            c.gioiTinh === 'Nam' ? 'Họ và tên Con dâu' : 'Họ và tên Con rể'
+                          }
+                          className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                        />
+                        <input
+                          type="text"
+                          value={c.spouseBirth}
+                          onChange={(e) =>
+                            setChildren((prev) =>
+                              prev.map((it, i) =>
+                                i === idx ? { ...it, spouseBirth: e.target.value } : it
+                              )
+                            )
+                          }
+                          placeholder="Ngày tháng năm sinh"
+                          className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                        />
+                        <select
+                          value={c.spouseStatus}
+                          onChange={(e) =>
+                            setChildren((prev) =>
+                              prev.map((it, i) =>
+                                i === idx
+                                  ? { ...it, spouseStatus: e.target.value as 'con_song' | 'da_mat' }
+                                  : it
+                              )
+                            )
+                          }
+                          className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                        >
+                          <option value="con_song">Còn sống</option>
+                          <option value="da_mat">Đã mất</option>
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {c.spouseStatus === 'da_mat' && (
+                          <input
+                            type="text"
+                            value={c.spouseGioAm}
+                            onChange={(e) =>
+                              setChildren((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, spouseGioAm: e.target.value } : it
+                                )
+                              )
+                            }
+                            placeholder="Ngày giỗ Âm (VD: 15/08)"
+                            className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                          />
+                        )}
+                        <input
+                          type="text"
+                          value={c.spouseNote}
+                          onChange={(e) =>
+                            setChildren((prev) =>
+                              prev.map((it, i) =>
+                                i === idx ? { ...it, spouseNote: e.target.value } : it
+                              )
+                            )
+                          }
+                          placeholder="Quê quán / Ghi chú (nếu có)"
+                          className={`${c.spouseStatus === 'da_mat' ? '' : 'sm:col-span-2'} px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white`}
+                        />
+                      </div>
+                      <PhotoUploadControl
+                        label={
+                          c.gioiTinh === 'Nam'
+                            ? 'Chọn ảnh Con dâu (nếu có)'
+                            : 'Chọn ảnh Con rể (nếu có)'
+                        }
+                        photo={c.spousePhoto}
+                        onPick={(f) => {
+                          if (c.spousePhoto) URL.revokeObjectURL(c.spousePhoto.previewUrl);
+                          const roleLabel = c.gioiTinh === 'Nam' ? 'Con dâu' : 'Con rể';
+                          const pick = makePhotoPick(
+                            f,
+                            `${roleLabel} (${c.spouseName.trim() || `của con thứ ${idx + 1}`})`
+                          );
+                          setChildren((prev) =>
+                            prev.map((it, i) => (i === idx ? { ...it, spousePhoto: pick } : it))
+                          );
+                        }}
+                        onRemove={() => {
+                          if (c.spousePhoto) URL.revokeObjectURL(c.spousePhoto.previewUrl);
+                          setChildren((prev) =>
+                            prev.map((it, i) => (i === idx ? { ...it, spousePhoto: null } : it))
+                          );
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
           </section>

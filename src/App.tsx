@@ -660,9 +660,8 @@ export function App() {
             </button>
           )}
 
-          {/* Lệnh 024: nút "Thêm người" cho Thành viên ngay trên màn chính,
-              kể cả khi phần đầu thu gọn (mặc định trên điện thoại). */}
-          {headerCollapsed && store.role === 'member' && (
+          {/* Lệnh 024: nút "Thêm người" cho Thành viên (chỉ khi có Supabase online). */}
+          {headerCollapsed && store.role === 'member' && store.isSupabaseConfigured && (
             <button
               type="button"
               data-testid="nut-them-nguoi"
@@ -674,6 +673,19 @@ export function App() {
             >
               <UserPlus className="w-3.5 h-3.5" />
               Thêm người
+            </button>
+          )}
+
+          {/* Nút Cập nhật thành viên (yêu cầu mật khẩu) khi đang ở chế độ Chỉ xem */}
+          {headerCollapsed && store.role === 'member' && (
+            <button
+              type="button"
+              onClick={() => setLoginModalOpen(true)}
+              className="order-2 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+              title="Nhập mật khẩu để mở quyền Cập nhật thành viên (thêm/sửa/nhập file)"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              Cập nhật thành viên
             </button>
           )}
 
@@ -809,13 +821,11 @@ export function App() {
               </span>
             </button>
 
-            {/* Member Quick Proposal Button (visible when role === 'member') */}
-            {store.role === 'member' && (
+            {/* Member Quick Proposal Button (chỉ hiện khi có Supabase online) */}
+            {store.role === 'member' && store.isSupabaseConfigured && (
               <button
                 type="button"
                 onClick={() => {
-                  // Mở chung: vào bước chọn/tìm tên hoặc thêm mới người,
-                  // không mặc định Cụ Tổ (members[0]).
                   setProposalState({ open: true, member: null, mode: 'edit' });
                 }}
                 className="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
@@ -824,7 +834,7 @@ export function App() {
                 <span>Đề xuất</span>
               </button>
             )}
-            {store.role === 'member' && (
+            {store.role === 'member' && store.isSupabaseConfigured && (
               <button
                 type="button"
                 data-testid="nut-them-nguoi"
@@ -836,6 +846,17 @@ export function App() {
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Thêm người</span>
+              </button>
+            )}
+            {store.role === 'member' && (
+              <button
+                type="button"
+                onClick={() => setLoginModalOpen(true)}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                title="Nhập mật khẩu để mở quyền Cập nhật thành viên (thêm/sửa/nhập file)"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Cập nhật thành viên</span>
               </button>
             )}
 

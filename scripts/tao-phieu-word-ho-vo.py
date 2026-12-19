@@ -208,19 +208,19 @@ for r_idx in range(1, 3):
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.add_run(str(r_idx))
 
-# 4. Danh sách các con
-add_section_heading("IV. DANH SÁCH CÁC CON (Ghi theo thứ tự từ con lớn đến con bé)")
+# 4. Danh sách các con & Con dâu / Con rể
+add_section_heading("IV. DANH SÁCH CÁC CON & CON DÂU / CON RỂ (Ghi từ con lớn đến con bé)")
 t4 = doc.add_table(rows=7, cols=6)
 t4.alignment = WD_TABLE_ALIGNMENT.CENTER
 set_table_borders(t4)
-widths4 = [Cm(1.1), Cm(4.8), Cm(1.5), Cm(2.4), Cm(3.3), Cm(4.5)]
+widths4 = [Cm(1.1), Cm(4.6), Cm(1.4), Cm(2.3), Cm(3.2), Cm(5.0)]
 headers4 = [
     "Con\nthứ",
     "Họ và tên con",
     "Nam /\nNữ",
     "Ngày tháng\nnăm sinh",
     "Còn sống / Đã mất\n(Ngày giỗ Âm)",
-    "Tên Vợ/Chồng của con\n& Ghi chú (Liệt sỹ, ảnh...)",
+    "Con dâu / Con rể (Họ tên, năm sinh,\nquê quán, giỗ Âm nếu mất) & Ghi chú",
 ]
 set_row_height(t4.rows[0], 0.9)
 for i, h in enumerate(headers4):

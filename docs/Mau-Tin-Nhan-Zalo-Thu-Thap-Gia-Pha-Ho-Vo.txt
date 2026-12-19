@@ -45,8 +45,8 @@ Ai không quen bấm link có thể nhắn trực tiếp theo mẫu ngắn bên 
 - Ngày tháng năm sinh: 
 - Còn sống hay đã mất (nếu mất ghi ngày tháng năm mất & ngày giỗ Âm): 
 
-4. CÁC CON (ghi từ lớn đến bé):
-- Con thứ 1 (Họ tên, Nam/Nữ, ngày tháng năm sinh, tên vợ/chồng nếu đã lập gia đình): 
+4. CÁC CON (ghi từ lớn đến bé — nếu con đã lập gia đình ghi luôn Con dâu / Con rể kèm năm sinh, quê quán):
+- Con thứ 1 (Họ tên, Nam/Nữ, ngày tháng năm sinh | Con dâu/rể: Họ tên, năm sinh, quê quán): 
 - Con thứ 2: 
 - Con thứ 3: 
 - Con thứ 4: 
