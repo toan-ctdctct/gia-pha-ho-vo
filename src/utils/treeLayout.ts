@@ -449,9 +449,9 @@ export function buildOrgTreeLayout(
 
     const visibleChildNodes: InternalTreeNode[] = [];
     if (!onlyDoi && !isCollapsed) {
-      for (const group of groupChildrenForMerge(rawKids, (id) => (childrenByFather.get(id) ?? []).length > 0)) {
-        if (!visited.has(group[0].id)) {
-          visibleChildNodes.push(buildSubtree(group[0], depth + 1, group.slice(1)));
+      for (const kid of rawKids) {
+        if (!visited.has(kid.id)) {
+          visibleChildNodes.push(buildSubtree(kid, depth + 1));
         }
       }
     }
@@ -576,8 +576,8 @@ export function buildOrgTreeLayout(
             family.push(activeRoots[i]);
             i++;
           }
-          for (const group of groupChildrenForMerge(family, () => false)) {
-            trees.push(buildSubtree(group[0], 0, group.slice(1)));
+          for (const member of family) {
+            trees.push(buildSubtree(member, 0));
           }
         }
         return trees;
