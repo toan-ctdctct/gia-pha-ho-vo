@@ -502,35 +502,67 @@ function nextIdForDoi(existingIds: Set<string>, doi: number): string {
 }
 
 /**
- * Chuyển một Phiếu khai gia đình đã duyệt thành danh sách Member mới để ghép ngay vào phả đồ.
- * Tự tìm Bố đẻ trong cây hiện có theo tên (không dấu); nếu chưa thấy vẫn tạo ở đời phù hợp để Admin nối nhánh.
+ * Chuyển một Phiếu khai gia đình đã duyệt thành danh sách Member đã gộp vào phả đồ.
+ * Nếu Chủ hộ đã có sẵn trên cây (khớp tên cùng bố hoặc duy nhất trên cây), sẽ TỰ GỘP cập nhật
+ * thông tin chồng/vợ/nghề nghiệp/địa chỉ và nối thêm con mới — tránh tạo 2 thẻ trùng nhau.
  */
 export function buildMembersFromIntake(
   currentMembers: Member[],
   payload: IntakeStructuredPayload,
-): { newMembers: Member[]; matchedFatherName: string | null } {
-  const existingIds = new Set(currentMembers.map((m) => m.id));
+): {
+  mergedMembers: Member[];
+  addedCount: number;
+  updatedExistingName: string | null;
+  matchedFatherName: string | null;
+} {
+  const working = currentMembers.map((m) => ({ ...m }));
+  const existingIds = new Set(working.map((m) => m.id));
   const fatherNorm = normName(payload.tenBo || '');
   const matchedFather = fatherNorm
-    ? currentMembers.find(
-        (m) => m.vai_tro === 'xuat_dinh' && normName(m.ho_ten) === fatherNorm,
+    ? working.find(
+        (m) =>
+          (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') &&
+          normName(m.ho_ten) === fatherNorm,
       ) ?? null
     : null;
 
+  const headNorm = normName(payload.hoTen || '');
+  const matchedExistingHead = headNorm
+    ? (matchedFather
+        ? working.find((m) => m.id_bo === matchedFather.id && normName(m.ho_ten) === headNorm)
+        : null) ??
+      (() => {
+        const sameName = working.filter((m) => normName(m.ho_ten) === headNorm);
+        return sameName.length === 1 ? sameName[0] : null;
+      })()
+    : null;
+
   const parsedDoi = Number(String(payload.doiThu || '').replace(/\D+/g, ''));
-  const headDoi = matchedFather
-    ? matchedFather.doi + 1
-    : Number.isInteger(parsedDoi) && parsedDoi >= 1 && parsedDoi <= 30
-      ? parsedDoi
-      : 1;
+  const headDoi = matchedExistingHead
+    ? matchedExistingHead.doi
+    : matchedFather
+      ? matchedFather.doi + 1
+      : Number.isInteger(parsedDoi) && parsedDoi >= 1 && parsedDoi <= 30
+        ? parsedDoi
+        : 1;
 
   const siblingsCount = matchedFather
-    ? currentMembers.filter((m) => m.id_bo === matchedFather.id).length
+    ? working.filter((m) => m.id_bo === matchedFather.id).length
     : 0;
 
-  const headIsMale = payload.gioiTinh !== 'Nữ';
-  const headId = nextIdForDoi(existingIds, headDoi);
+  const headIsMale = matchedExistingHead
+    ? matchedExistingHead.gioi_tinh !== 'Nu'
+    : payload.gioiTinh !== 'Nữ';
   const headNameUpper = payload.hoTen.trim().toLocaleUpperCase('vi-VN');
+
+  const formatHusbandInfo = (): string => {
+    const sp = payload.spouses.find((s) => s.hoTen.trim());
+    if (!sp) return '';
+    const parts = [sp.hoTen.trim().toLocaleUpperCase('vi-VN')];
+    if (sp.namSinh.trim()) parts.push(`(sinh ${sp.namSinh.trim()})`);
+    if (sp.ghiChu.trim()) parts.push(`— ${sp.ghiChu.trim()}`);
+    return parts.join(' ');
+  };
 
   const baseExtra = {
     biet_danh: '',
@@ -543,50 +575,96 @@ export function buildMembersFromIntake(
     version: 1,
   };
 
-  const newMembers: Member[] = [];
-  const headMember: Member = {
-    ...baseExtra,
-    id: headId,
-    ho_ten: headNameUpper,
-    vai_tro: headIsMale ? 'xuat_dinh' : 'con_gai',
-    gioi_tinh: headIsMale ? 'Nam' : 'Nu',
-    doi: headDoi,
-    id_bo: matchedFather ? matchedFather.id : '',
-    id_chong: '',
-    id_me: '',
-    thu_tu: siblingsCount + 1,
-    trang_thai: payload.trangThai === 'da_mat' ? 'da_mat' : 'con_song',
-    nam_sinh: payload.namSinh.trim(),
-    ngay_mat: payload.trangThai === 'da_mat' ? payload.namMat.trim() : '',
-    ngay_gio_am: payload.trangThai === 'da_mat' ? payload.ngayGioAm.trim() : '',
-    thong_tin_chong: !headIsMale && payload.spouses[0]?.hoTen ? `Chồng: ${payload.spouses[0].hoTen.trim()}` : '',
-    nghe_nghiep: payload.ngheNghiep.trim(),
-    noi_cong_tac: '',
-    hoc_vi: '',
-    hoc_ham: '',
-    giai_thuong: '',
-    so_dien_thoai: payload.sdtNguoiKhai.trim(),
-    dia_chi: payload.diaChi.trim(),
-    ghi_chu: [
-      !matchedFather && payload.tenBo.trim() ? `Bố: ${payload.tenBo.trim()}` : '',
-      payload.ghiChuChung.trim(),
-    ]
-      .filter(Boolean)
-      .join(' | '),
-    chua_xac_minh: false,
-    noi_an_tang: payload.trangThai === 'da_mat' ? payload.noiAnTang.trim() : '',
-  };
-  newMembers.push(headMember);
+  let headId: string;
+  let addedCount = 0;
+
+  if (matchedExistingHead) {
+    headId = matchedExistingHead.id;
+    const husbandStr = !headIsMale ? formatHusbandInfo() : '';
+    if (husbandStr) matchedExistingHead.thong_tin_chong = husbandStr;
+    if (payload.namSinh.trim() && !matchedExistingHead.nam_sinh) {
+      matchedExistingHead.nam_sinh = payload.namSinh.trim();
+    }
+    if (payload.trangThai === 'da_mat') {
+      matchedExistingHead.trang_thai = 'da_mat';
+      if (payload.namMat.trim()) matchedExistingHead.ngay_mat = payload.namMat.trim();
+      if (payload.ngayGioAm.trim()) matchedExistingHead.ngay_gio_am = payload.ngayGioAm.trim();
+      if (payload.noiAnTang.trim()) matchedExistingHead.noi_an_tang = payload.noiAnTang.trim();
+    }
+    if (payload.ngheNghiep.trim()) matchedExistingHead.nghe_nghiep = payload.ngheNghiep.trim();
+    if (payload.diaChi.trim()) matchedExistingHead.dia_chi = payload.diaChi.trim();
+    if (payload.sdtNguoiKhai.trim() && !matchedExistingHead.so_dien_thoai) {
+      matchedExistingHead.so_dien_thoai = payload.sdtNguoiKhai.trim();
+    }
+    if (payload.ghiChuChung.trim()) {
+      matchedExistingHead.ghi_chu = matchedExistingHead.ghi_chu
+        ? `${matchedExistingHead.ghi_chu} | ${payload.ghiChuChung.trim()}`
+        : payload.ghiChuChung.trim();
+    }
+    matchedExistingHead.version = (matchedExistingHead.version || 1) + 1;
+  } else {
+    headId = nextIdForDoi(existingIds, headDoi);
+    const headMember: Member = {
+      ...baseExtra,
+      id: headId,
+      ho_ten: headNameUpper,
+      vai_tro: headIsMale ? 'xuat_dinh' : 'con_gai',
+      gioi_tinh: headIsMale ? 'Nam' : 'Nu',
+      doi: headDoi,
+      id_bo: matchedFather ? matchedFather.id : '',
+      id_chong: '',
+      id_me: matchedFather?.vai_tro === 'con_gai' ? matchedFather.id : '',
+      thu_tu: siblingsCount + 1,
+      trang_thai: payload.trangThai === 'da_mat' ? 'da_mat' : 'con_song',
+      nam_sinh: payload.namSinh.trim(),
+      ngay_mat: payload.trangThai === 'da_mat' ? payload.namMat.trim() : '',
+      ngay_gio_am: payload.trangThai === 'da_mat' ? payload.ngayGioAm.trim() : '',
+      thong_tin_chong: !headIsMale ? formatHusbandInfo() : '',
+      nghe_nghiep: payload.ngheNghiep.trim(),
+      noi_cong_tac: '',
+      hoc_vi: '',
+      hoc_ham: '',
+      giai_thuong: '',
+      so_dien_thoai: payload.sdtNguoiKhai.trim(),
+      dia_chi: payload.diaChi.trim(),
+      ghi_chu: [
+        !matchedFather && payload.tenBo.trim() ? `Bố: ${payload.tenBo.trim()}` : '',
+        payload.ghiChuChung.trim(),
+      ]
+        .filter(Boolean)
+        .join(' | '),
+      chua_xac_minh: false,
+      noi_an_tang: payload.trangThai === 'da_mat' ? payload.noiAnTang.trim() : '',
+    };
+    working.push(headMember);
+    addedCount += 1;
+  }
 
   // Vợ của Chủ hộ (nếu Chủ hộ là Nam)
-  let firstWifeId = '';
+  let firstWifeId =
+    working.find((m) => m.vai_tro === 'vo_dau' && m.id_chong === headId)?.id ?? '';
   if (headIsMale) {
     const validSpouses = payload.spouses.filter((s) => s.hoTen.trim());
-    validSpouses.forEach((s, idx) => {
-      const wifeId = `${headId}_V${idx + 1}`;
+    const existingWivesCount = working.filter(
+      (m) => m.vai_tro === 'vo_dau' && m.id_chong === headId,
+    ).length;
+    let nextWifeIdx = existingWivesCount;
+    validSpouses.forEach((s) => {
+      const sNorm = normName(s.hoTen);
+      const existingWife = working.find(
+        (m) => m.vai_tro === 'vo_dau' && m.id_chong === headId && normName(m.ho_ten) === sNorm,
+      );
+      if (existingWife) {
+        if (s.namSinh.trim() && !existingWife.nam_sinh) existingWife.nam_sinh = s.namSinh.trim();
+        if (s.ghiChu.trim() && !existingWife.ghi_chu) existingWife.ghi_chu = s.ghiChu.trim();
+        if (!firstWifeId) firstWifeId = existingWife.id;
+        return;
+      }
+      nextWifeIdx += 1;
+      const wifeId = `${headId}_V${nextWifeIdx}`;
       existingIds.add(wifeId);
-      if (idx === 0) firstWifeId = wifeId;
-      newMembers.push({
+      if (!firstWifeId) firstWifeId = wifeId;
+      working.push({
         ...baseExtra,
         id: wifeId,
         ho_ten: s.hoTen.trim().toLocaleUpperCase('vi-VN'),
@@ -596,7 +674,7 @@ export function buildMembersFromIntake(
         id_bo: '',
         id_chong: headId,
         id_me: '',
-        thu_tu: idx + 1,
+        thu_tu: nextWifeIdx,
         trang_thai: s.trangThai === 'da_mat' ? 'da_mat' : 'con_song',
         nam_sinh: s.namSinh.trim(),
         ngay_mat: s.trangThai === 'da_mat' ? s.namMat.trim() : '',
@@ -612,66 +690,53 @@ export function buildMembersFromIntake(
         ghi_chu: s.ghiChu.trim(),
         chua_xac_minh: false,
       });
+      addedCount += 1;
     });
   }
 
   // Các con & Con dâu / Con rể
   const validChildren = payload.children.filter((c) => c.hoTen.trim());
-  validChildren.forEach((c, idx) => {
+  let existingChildCount = working.filter((m) => m.id_bo === headId).length;
+  validChildren.forEach((c) => {
     const childDoi = headDoi + 1;
     const childIsMale = c.gioiTinh !== 'Nữ';
-    const childId = nextIdForDoi(existingIds, childDoi);
-    const childNameUpper = c.hoTen.trim().toLocaleUpperCase('vi-VN');
-    newMembers.push({
-      ...baseExtra,
-      id: childId,
-      ho_ten: childNameUpper,
-      vai_tro: childIsMale ? 'xuat_dinh' : 'con_gai',
-      gioi_tinh: childIsMale ? 'Nam' : 'Nu',
-      doi: childDoi,
-      id_bo: headId,
-      id_chong: '',
-      id_me: firstWifeId,
-      thu_tu: idx + 1,
-      trang_thai: c.trangThai === 'da_mat' ? 'da_mat' : 'con_song',
-      nam_sinh: c.namSinh.trim(),
-      ngay_mat: '',
-      ngay_gio_am: c.trangThai === 'da_mat' ? c.ngayGioAm.trim() : '',
-      thong_tin_chong:
-        !childIsMale && c.hasSpouse && c.spouseName.trim()
-          ? `Chồng: ${c.spouseName.trim()}${c.spouseBirth.trim() ? ` (${c.spouseBirth.trim()})` : ''}`
-          : '',
-      nghe_nghiep: '',
-      noi_cong_tac: '',
-      hoc_vi: '',
-      hoc_ham: '',
-      giai_thuong: '',
-      so_dien_thoai: '',
-      dia_chi: '',
-      ghi_chu: c.voChongVaGhiChu.trim(),
-      chua_xac_minh: false,
-    });
+    const childNorm = normName(c.hoTen);
+    const existingChild = working.find(
+      (m) => m.id_bo === headId && normName(m.ho_ten) === childNorm,
+    );
+    const childHusbandStr =
+      !childIsMale && c.hasSpouse && c.spouseName.trim()
+        ? `${c.spouseName.trim().toLocaleUpperCase('vi-VN')}${c.spouseBirth.trim() ? ` (sinh ${c.spouseBirth.trim()})` : ''}`
+        : '';
 
-    // Nếu con trai đã lập gia đình -> thêm Con dâu nối vào con trai
-    if (childIsMale && c.hasSpouse && c.spouseName.trim()) {
-      const wifeId = `${childId}_V1`;
-      existingIds.add(wifeId);
-      newMembers.push({
+    let childId: string;
+    if (existingChild) {
+      childId = existingChild.id;
+      if (c.namSinh.trim() && !existingChild.nam_sinh) existingChild.nam_sinh = c.namSinh.trim();
+      if (childHusbandStr) existingChild.thong_tin_chong = childHusbandStr;
+      if (c.voChongVaGhiChu.trim() && !existingChild.ghi_chu) {
+        existingChild.ghi_chu = c.voChongVaGhiChu.trim();
+      }
+    } else {
+      existingChildCount += 1;
+      childId = nextIdForDoi(existingIds, childDoi);
+      const childNameUpper = c.hoTen.trim().toLocaleUpperCase('vi-VN');
+      working.push({
         ...baseExtra,
-        id: wifeId,
-        ho_ten: c.spouseName.trim().toLocaleUpperCase('vi-VN'),
-        vai_tro: 'vo_dau',
-        gioi_tinh: 'Nu',
+        id: childId,
+        ho_ten: childNameUpper,
+        vai_tro: childIsMale ? 'xuat_dinh' : 'con_gai',
+        gioi_tinh: childIsMale ? 'Nam' : 'Nu',
         doi: childDoi,
-        id_bo: '',
-        id_chong: childId,
-        id_me: '',
-        thu_tu: 1,
-        trang_thai: c.spouseStatus === 'da_mat' ? 'da_mat' : 'con_song',
-        nam_sinh: c.spouseBirth.trim(),
+        id_bo: headId,
+        id_chong: '',
+        id_me: headIsMale ? firstWifeId : headId,
+        thu_tu: existingChildCount,
+        trang_thai: c.trangThai === 'da_mat' ? 'da_mat' : 'con_song',
+        nam_sinh: c.namSinh.trim(),
         ngay_mat: '',
-        ngay_gio_am: c.spouseStatus === 'da_mat' ? c.spouseGioAm.trim() : '',
-        thong_tin_chong: '',
+        ngay_gio_am: c.trangThai === 'da_mat' ? c.ngayGioAm.trim() : '',
+        thong_tin_chong: childHusbandStr,
         nghe_nghiep: '',
         noi_cong_tac: '',
         hoc_vi: '',
@@ -679,11 +744,56 @@ export function buildMembersFromIntake(
         giai_thuong: '',
         so_dien_thoai: '',
         dia_chi: '',
-        ghi_chu: c.spouseNote.trim(),
+        ghi_chu: c.voChongVaGhiChu.trim(),
         chua_xac_minh: false,
       });
+      addedCount += 1;
+    }
+
+    // Nếu con trai đã lập gia đình -> thêm Con dâu nối vào con trai (tránh trùng)
+    if (childIsMale && c.hasSpouse && c.spouseName.trim()) {
+      const spNorm = normName(c.spouseName);
+      const hasSpouseAlready = working.some(
+        (m) => m.vai_tro === 'vo_dau' && m.id_chong === childId && normName(m.ho_ten) === spNorm,
+      );
+      if (!hasSpouseAlready) {
+        const wifeId = `${childId}_V1`;
+        existingIds.add(wifeId);
+        working.push({
+          ...baseExtra,
+          id: wifeId,
+          ho_ten: c.spouseName.trim().toLocaleUpperCase('vi-VN'),
+          vai_tro: 'vo_dau',
+          gioi_tinh: 'Nu',
+          doi: childDoi,
+          id_bo: '',
+          id_chong: childId,
+          id_me: '',
+          thu_tu: 1,
+          trang_thai: c.spouseStatus === 'da_mat' ? 'da_mat' : 'con_song',
+          nam_sinh: c.spouseBirth.trim(),
+          ngay_mat: '',
+          ngay_gio_am: c.spouseStatus === 'da_mat' ? c.spouseGioAm.trim() : '',
+          thong_tin_chong: '',
+          nghe_nghiep: '',
+          noi_cong_tac: '',
+          hoc_vi: '',
+          hoc_ham: '',
+          giai_thuong: '',
+          so_dien_thoai: '',
+          dia_chi: '',
+          ghi_chu: c.spouseNote.trim(),
+          chua_xac_minh: false,
+        });
+        addedCount += 1;
+      }
     }
   });
 
-  return { newMembers, matchedFatherName: matchedFather?.ho_ten ?? null };
+  return {
+    mergedMembers: working,
+    addedCount,
+    updatedExistingName: matchedExistingHead?.ho_ten ?? null,
+    matchedFatherName: matchedFather?.ho_ten ?? null,
+  };
 }

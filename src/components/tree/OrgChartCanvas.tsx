@@ -1398,6 +1398,17 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 </div>
               </div>
             </div>
+            {member.vai_tro === 'con_gai' && member.thong_tin_chong?.trim() && (
+              <div
+                className="mt-0.5 pt-0.5 border-t border-sky-200/80 flex items-center gap-1 text-[10px] leading-[14px] text-stone-800"
+                title={`Chồng: ${member.thong_tin_chong.replace(/^Chồng:\s*/i, '')}`}
+              >
+                <span className="font-bold text-sky-900 shrink-0">Chồng:</span>
+                <span className="truncate-vn font-semibold">
+                  {member.thong_tin_chong.replace(/^Chồng:\s*/i, '')}
+                </span>
+              </div>
+            )}
           </div>
           )}
 

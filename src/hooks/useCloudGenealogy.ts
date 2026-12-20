@@ -214,28 +214,26 @@ export function useCloudGenealogy({
   const handleApproveSubmission = useCallback(
     async (sub: CloudIntakeSubmission, payload: IntakeStructuredPayload) => {
       if (!isCloudAdmin || !cloudUser) return;
-      const { newMembers, matchedFatherName } = buildMembersFromIntake(members, payload);
-      const merged = [...members, ...newMembers];
+      const { mergedMembers, addedCount, updatedExistingName, matchedFatherName } =
+        buildMembersFromIntake(members, payload);
       await publishFamilyState(
-        merged,
+        mergedMembers,
         settings,
         cloudUser.email || 'Võ Song Toàn',
       );
+      const summaryMsg = updatedExistingName
+        ? `Đã cập nhật vào thẻ ${updatedExistingName} & thêm ${addedCount} thành viên mới.`
+        : matchedFatherName
+          ? `Đã ghép ${addedCount} người dưới nhánh bố ${matchedFatherName}.`
+          : `Đã thêm ${addedCount} người (chưa khớp tên bố sẵn có — có thể nối nhánh trong Sửa & Nối).`;
       await updateIntakeStatus(
         sub.id,
         'approved',
         cloudUser.email || 'Võ Song Toàn',
-        matchedFatherName
-          ? `Đã ghép ${newMembers.length} người dưới nhánh bố ${matchedFatherName}.`
-          : `Đã thêm ${newMembers.length} người (chưa khớp tên bố sẵn có — có thể nối nhánh trong Sửa & Nối).`,
+        summaryMsg,
       );
-      applyCloudMembers(merged);
-      showToast(
-        matchedFatherName
-          ? `✅ Đã chấp nhận & thêm ${newMembers.length} người vào nhánh bố ${matchedFatherName} cho cả họ!`
-          : `✅ Đã chấp nhận & thêm ${newMembers.length} người lên phả đồ! (Mở Sửa & Nối để nối nhánh nếu cần)`,
-        'success',
-      );
+      applyCloudMembers(mergedMembers);
+      showToast(`✅ ${summaryMsg}`, 'success');
     },
     [applyCloudMembers, cloudUser, isCloudAdmin, members, settings, showToast],
   );

@@ -247,7 +247,7 @@ export const FIELD_LABELS: Record<CsvColumnKey, string> = {
   nam_sinh: 'Năm sinh',
   ngay_mat: 'Năm mất',
   ngay_gio_am: 'Ngày giỗ Âm lịch (DD/MM)',
-  thong_tin_chong: 'Thông tin nhà chồng (với con gái)',
+  thong_tin_chong: 'Chồng / Thông tin nhà chồng (với con gái)',
   nghe_nghiep: 'Nghề nghiệp',
   noi_cong_tac: 'Nơi công tác',
   hoc_vi: 'Học vị',
