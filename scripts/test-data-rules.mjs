@@ -48,7 +48,7 @@ const assert = (cond, label) => {
 const { issues, counts, stats } = checkDataRules(members, { nowYear: 2026 });
 console.log('CSV:', csvPath);
 console.log('Counts:', counts, 'Stats:', stats);
-assert(members.length === 44, 'seed mẫu 44 người');
+assert(members.length === 34, 'dữ liệu thật họ Võ 34 dòng thành viên');
 assert(counts.R1 === 0 && counts.R2 === 0 && counts.R3 === 0, 'R1/R2/R3 = 0');
 assert(counts.R5a === 0 && counts.R7 === 0, 'R5a/R7 = 0');
 assert(counts.R4 === 0, `R4 = 0 (thực tế ${counts.R4})`);
@@ -56,21 +56,21 @@ assert(counts.R5b === 0, `R5b = 0 (thực tế ${counts.R5b})`);
 const r5bIds = issues.filter((i) => i.rule === 'R5b').map((i) => i.memberId).sort();
 assert(r5bIds.length === 0, 'R5b không có người');
 console.log('R6 issues:', issues.filter((i) => i.rule === 'R6').map((i) => `${i.memberId} ${i.message}`));
-assert(stats.total === 44 && stats.alive === 10 && stats.dead === 34, 'R8 stats seed 44/10/34');
+assert(stats.total === 34 && stats.alive === 33 && stats.dead === 1, 'R8 stats họ Võ 34/33/1');
 
 // Ca chặn: sửa đời một người con thành sai -> R3 mới phát sinh.
-const child = members.find((m) => m.id === 'D6_059') ?? members.find((m) => m.doi === 6 && m.id_bo);
+const child = members.find((m) => m.doi === 3 && m.id_bo) ?? members.find((m) => m.doi >= 2 && m.id_bo);
 const wrongDoi = members.map((m) => (m.id === child.id ? { ...m, doi: m.doi + 1 } : m));
 const r3 = newBlockingIssues(members, wrongDoi, { nowYear: 2026 });
 assert(r3.some((i) => i.rule === 'R3' && i.memberId === child.id), `Sửa đời ${child.id} sai -> chặn R3`);
 
-// Ca chặn: đời 3 còn sống -> R5a.
-const gen3 = members.find((m) => m.doi === 3);
-const aliveGen3 = members.map((m) =>
-  m.id === gen3.id ? { ...m, trang_thai: 'con_song', ngay_mat: '' } : m,
+// Ca chặn: người sinh năm 1850 (>120 tuổi) ghi còn sống -> R5a.
+const gen1 = members.find((m) => m.doi === 1);
+const aliveOld = members.map((m) =>
+  m.id === gen1.id ? { ...m, nam_sinh: '1850', trang_thai: 'con_song', ngay_mat: '' } : m,
 );
-const r5a = newBlockingIssues(members, aliveGen3, { nowYear: 2026 });
-assert(r5a.some((i) => i.rule === 'R5a' && i.memberId === gen3.id), `Đời 3 ${gen3.id} còn sống -> chặn R5a`);
+const r5a = newBlockingIssues(members, aliveOld, { nowYear: 2026 });
+assert(r5a.some((i) => i.rule === 'R5a' && i.memberId === gen1.id), `Sinh năm 1850 ${gen1.id} còn sống -> chặn R5a`);
 
 // Bỏ qua có lý do: tiền tố máy chủ nhận diện.
 assert(

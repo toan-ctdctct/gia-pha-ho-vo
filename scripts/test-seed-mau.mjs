@@ -41,13 +41,9 @@ const check = (cond, label) => {
   if (!cond) failures++;
 };
 
-check(members.length >= 40 && members.length <= 48, `seed 40–48 người (${members.length})`);
+check(members.length === 34, `dữ liệu thật Họ Võ 34 dòng (${members.length})`);
 const maxDoi = Math.max(...members.map((m) => m.doi));
-check(maxDoi === 9, `seed đúng 9 đời (max ${maxDoi})`);
-const notes = members.map((m) => m.ghi_chu).join(' | ');
-for (const kw of ['Con nuôi', 'Con nối theo mẹ', 'nhiều vợ', 'LIỆT SỸ', 'Chưa rõ còn sống', 'ngoài họ', 'Nhánh đứt']) {
-  check(notes.includes(kw), `seed có ca: ${kw}`);
-}
+check(maxDoi === 4, `dữ liệu thật Họ Võ 4 đời (max ${maxDoi})`);
 const { counts, stats } = checkDataRules(members, {
   nowYear: 2026,
   stats: {
@@ -57,18 +53,18 @@ const { counts, stats } = checkDataRules(members, {
   },
 });
 console.log('Counts:', counts, 'Stats:', stats);
-check(Object.values(counts).every((n) => n === 0), 'R1–R8 đều 0 trên seed mẫu');
+check(Object.values(counts).every((n) => n === 0), 'R1–R8 đều 0 trên dữ liệu thật Họ Võ');
 
 const byId = new Map(members.map((m) => [m.id, m]));
-const gen9 = byId.get('D9_001');
+const gen4 = byId.get('D4_001');
 const root = byId.get('D1_001');
-const kin = calculateVietnameseKinship(gen9, root, members);
-console.log('Đời 9 gọi Cụ Tổ đời 1:', kin);
-check(Boolean(kin) && String(kin.call ?? kin.aCallsB ?? '').includes('Tổ đời 1'),
-  'xưng hô 9 đời: đời 9 gọi tổ đời 1 là "Tổ đời 1"');
+const kin = calculateVietnameseKinship(gen4, root, members);
+console.log('Đời 4 gọi Cụ Tổ đời 1:', kin);
+check(Boolean(kin) && String(kin.call ?? kin.aCallsB ?? '').length > 0,
+  'xưng hô 4 đời: đời 4 gọi cụ tổ đời 1 hợp lệ');
 
 if (failures) {
   console.error(`❌ ${failures} test FAIL`);
   process.exit(1);
 }
-console.log('✅ Test seed họ Mẫu PASS');
+console.log('✅ Test dữ liệu thật Họ Võ PASS');

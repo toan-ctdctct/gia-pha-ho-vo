@@ -181,33 +181,33 @@ check(
 console.log('3) Đếm con cháu theo chi khớp CSV bundle');
 const csvPath = path.resolve(process.cwd(), 'data/gia-pha-mau.csv');
 const members = parseMembersCsv(fs.readFileSync(csvPath, 'utf8'));
-check('CSV bundle seed mẫu 44 người', members.length === 44, `thấy ${members.length}`);
+check('CSV bundle Họ Võ 34 dòng', members.length === 34, `thấy ${members.length}`);
 check(
-  'con cháu Cụ Tổ D1_001 gồm vợ = 44',
-  descendantIds(members, 'D1_001').size === 44,
+  'con cháu Cụ Tổ D1_001 gồm vợ = 34',
+  descendantIds(members, 'D1_001').size === 34,
   `thấy ${descendantIds(members, 'D1_001').size}`,
 );
 const progress = branchProgress(members);
 check(
-  'chia chi theo đời 2 trên seed mẫu',
+  'chia chi theo đời 2 trên dữ liệu Họ Võ',
   progress.headDoi === 2,
   `headDoi=${progress.headDoi}`,
 );
 const branchTotal = progress.branches.reduce((sum, b) => sum + b.total, 0);
 check(
-  'tổng các chi + đời trên = 44',
-  branchTotal + progress.ancestors.total === 44,
+  'tổng các chi + đời trên = 34',
+  branchTotal + progress.ancestors.total === 34,
   `${branchTotal} + ${progress.ancestors.total}`,
 );
-const binhBranch = branchMembers(members, 'D3_001');
+const hoanBranch = branchMembers(members, 'D2_002');
 check(
-  'chi chính mẫu (D3_001) = 35 người gồm vợ',
-  binhBranch.length === 35,
-  `thấy ${binhBranch.length}`,
+  'nhánh ông Võ Văn Hoàn (D2_002) = 7 người gồm vợ',
+  hoanBranch.length === 7,
+  `thấy ${hoanBranch.length}`,
 );
 check(
-  'chi D3_001 không chứa người ngoài nhánh (D3_002)',
-  !binhBranch.some((m) => m.id === 'D3_002'),
+  'nhánh D2_002 không chứa người ngoài nhánh (D2_003)',
+  !hoanBranch.some((m) => m.id === 'D2_003'),
 );
 
 console.log('4) Sinh .ics + Google Calendar từ giỗ âm mẫu 17/11 ÂL');

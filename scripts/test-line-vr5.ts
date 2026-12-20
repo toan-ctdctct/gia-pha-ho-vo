@@ -80,7 +80,8 @@ for (const rowBoxes of byDoi.values()) {
   }
 }
 check('chung khung chia cột đời 5+, khe còn lại đúng chuẩn', badGap === 0, `${badGap} chỗ lệch`);
-check('có khung chung thật để nhìn thấy', sharedFrames > 10, `${sharedFrames} cặp cột kề`);
+const hasDoi5 = members.some((m) => m.doi >= 5);
+check('có khung chung thật nếu có đời 5+', !hasDoi5 || sharedFrames > 10, `${sharedFrames} cặp cột kề`);
 
 // Mọi điểm thả nằm trong bề ngang ô cha/con, bus ngang phủ đúng các điểm thả.
 const boxByPerson = new Map<string, (typeof layout.boxes)[number]>();

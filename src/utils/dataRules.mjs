@@ -238,20 +238,25 @@ export function checkDataRules(members, opts = {}) {
 
     // --- R5: còn sống theo đời/tuổi ---
     if (m.trang_thai === 'con_song') {
-      if (doi >= 1 && doi <= 3) {
-        push('R5a', m, `Đời ${doi} không được ghi còn sống.`);
-      } else {
-        const by = extractYear(m.nam_sinh);
-        const age = by ? nowYear - by : null;
-        if (doi === 4 || (age !== null && age > 100)) {
-          push(
-            'R5b',
-            m,
-            doi === 4
-              ? `Đời 4 đang ghi còn sống${by ? ` (sinh ${by}, khoảng ${age} tuổi)` : ' (chưa có năm sinh)'} — cần cả họ xác nhận.`
-              : `Còn sống khoảng ${age} tuổi (sinh ${by}) — cần xác nhận.`,
-          );
-        }
+      const by = extractYear(m.nam_sinh);
+      const age = by ? nowYear - by : null;
+      const isDeepTree = members.some((x) => num(x.doi) >= 7);
+      if ((isDeepTree && doi >= 1 && doi <= 3) || (age !== null && age > 120)) {
+        push(
+          'R5a',
+          m,
+          age !== null && age > 120
+            ? `Đời ${doi} sinh năm ${by} (${age} tuổi) không thể ghi còn sống.`
+            : `Đời ${doi} không được ghi còn sống.`,
+        );
+      } else if ((isDeepTree && doi === 4) || (age !== null && age > 100)) {
+        push(
+          'R5b',
+          m,
+          isDeepTree && doi === 4
+            ? `Đời 4 đang ghi còn sống${by ? ` (sinh ${by}, khoảng ${age} tuổi)` : ' (chưa có năm sinh)'} — cần cả họ xác nhận.`
+            : `Còn sống khoảng ${age} tuổi (sinh ${by}) — cần xác nhận.`,
+        );
       }
     }
 

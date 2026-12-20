@@ -71,8 +71,8 @@ import {
   saveGioSelected,
 } from '../utils/gioReminder';
 
-// Khóa localStorage của bản Offline-first Họ Võ.
-const LS_MEMBERS_KEY = 'gia_pha_ho_vo_members_v1';
+// Khóa localStorage của bản Offline-first Họ Võ (v2: dữ liệu thật Chi nhánh ông Võ Văn Nông).
+const LS_MEMBERS_KEY = 'gia_pha_ho_vo_members_v2';
 const LS_REQUESTS_KEY = 'gia_pha_ho_vo_requests_v1';
 const LS_SETTINGS_KEY = 'gia_pha_ho_vo_settings_v1';
 const LS_ROLE_KEY = 'gia_pha_ho_vo_role_v1';
