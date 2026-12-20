@@ -790,10 +790,114 @@ export function buildMembersFromIntake(
     }
   });
 
+  const deduped = deduplicateSameHouseMembers(working);
   return {
-    mergedMembers: working,
+    mergedMembers: deduped.members,
     addedCount,
     updatedExistingName: matchedExistingHead?.ho_ten ?? null,
     matchedFatherName: matchedFather?.ho_ten ?? null,
   };
+}
+
+/**
+ * Tự động phát hiện và hợp nhất các thẻ trùng tên trong cùng một nhà (cùng bố `id_bo` và cùng `ho_ten` không dấu).
+ * - Giữ lại thẻ có trước (theo thứ tự/ID), gộp toàn bộ thông tin chồng/vợ/nghề nghiệp/địa chỉ/ghi chú từ thẻ trùng.
+ * - Tự động chuyển toàn bộ con cái (`id_bo`, `id_me`) và vợ (`id_chong`) của thẻ trùng sang thẻ giữ lại.
+ * - Đánh lại `thu_tu` anh chị em trong nhà bị ảnh hưởng cho gọn 1, 2, 3...
+ */
+export function deduplicateSameHouseMembers(input: Member[]): {
+  members: Member[];
+  mergedNames: string[];
+} {
+  const working = input.map((m) => ({ ...m }));
+  const groups = new Map<string, Member[]>();
+  for (const m of working) {
+    if (m.vai_tro === 'vo_dau' || !m.id_bo || !m.ho_ten.trim()) continue;
+    const key = `${m.id_bo}::${normName(m.ho_ten)}`;
+    const list = groups.get(key) ?? [];
+    list.push(m);
+    groups.set(key, list);
+  }
+
+  const idRedirect = new Map<string, string>();
+  const droppedIds = new Set<string>();
+  const affectedFathers = new Set<string>();
+  const mergedNames: string[] = [];
+
+  const textFields: Array<keyof Member> = [
+    'nam_sinh',
+    'ngay_mat',
+    'ngay_gio_am',
+    'thong_tin_chong',
+    'nghe_nghiep',
+    'noi_cong_tac',
+    'hoc_vi',
+    'hoc_ham',
+    'giai_thuong',
+    'so_dien_thoai',
+    'dia_chi',
+    'biet_danh',
+    'noi_an_tang',
+    'link_ban_do',
+  ];
+
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => (a.thu_tu - b.thu_tu) || a.id.localeCompare(b.id));
+    const canonical = list[0];
+    affectedFathers.add(canonical.id_bo);
+    mergedNames.push(canonical.ho_ten);
+
+    for (let i = 1; i < list.length; i++) {
+      const dup = list[i];
+      idRedirect.set(dup.id, canonical.id);
+      droppedIds.add(dup.id);
+
+      if (dup.trang_thai === 'da_mat') canonical.trang_thai = 'da_mat';
+      for (const field of textFields) {
+        const curVal = String(canonical[field] ?? '').trim();
+        const dupVal = String(dup[field] ?? '').trim();
+        if (dupVal && (!curVal || dupVal.length > curVal.length)) {
+          (canonical as unknown as Record<string, unknown>)[field] = dupVal;
+        }
+      }
+      if (dup.ghi_chu.trim()) {
+        const curNote = canonical.ghi_chu.trim();
+        if (!curNote) {
+          canonical.ghi_chu = dup.ghi_chu.trim();
+        } else if (!curNote.toLowerCase().includes(dup.ghi_chu.trim().toLowerCase())) {
+          canonical.ghi_chu = `${curNote} | ${dup.ghi_chu.trim()}`;
+        }
+      }
+      canonical.version = Math.max(canonical.version || 1, dup.version || 1) + 1;
+    }
+  }
+
+  if (droppedIds.size === 0) {
+    return { members: input, mergedNames: [] };
+  }
+
+  const cleaned = working
+    .filter((m) => !droppedIds.has(m.id))
+    .map((m) => {
+      const next = { ...m };
+      if (next.id_bo && idRedirect.has(next.id_bo)) next.id_bo = idRedirect.get(next.id_bo)!;
+      if (next.id_me && idRedirect.has(next.id_me)) next.id_me = idRedirect.get(next.id_me)!;
+      if (next.id_chong && idRedirect.has(next.id_chong)) {
+        next.id_chong = idRedirect.get(next.id_chong)!;
+      }
+      return next;
+    });
+
+  // Chuẩn hóa lại thứ tự anh chị em trong các nhà vừa hợp nhất
+  for (const fatherId of affectedFathers) {
+    const siblings = cleaned
+      .filter((m) => m.vai_tro !== 'vo_dau' && m.id_bo === fatherId)
+      .sort((a, b) => (a.thu_tu - b.thu_tu) || a.id.localeCompare(b.id));
+    siblings.forEach((sib, idx) => {
+      sib.thu_tu = idx + 1;
+    });
+  }
+
+  return { members: cleaned, mergedNames };
 }

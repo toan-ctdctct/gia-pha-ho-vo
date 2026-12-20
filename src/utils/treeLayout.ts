@@ -138,8 +138,9 @@ export function familyCardHeight(
     (sum, w) => sum + wifeRowHeight(w, compact, Boolean(avatarIds?.has(w.id))),
     0,
   );
-  const daughterHusbandH =
-    primary.vai_tro === 'con_gai' && Boolean(primary.thong_tin_chong?.trim()) ? 22 : 0;
+  const rawHusband = primary.vai_tro === 'con_gai' ? (primary.thong_tin_chong ?? '').trim() : '';
+  const hasHusbandYear = /\b(1[89]\d{2}|20\d{2})\b/.test(rawHusband);
+  const daughterHusbandH = rawHusband ? (hasHusbandYear ? 36 : 26) : 0;
   return (
     CARD_HEADER_H +
     husbandBlock +

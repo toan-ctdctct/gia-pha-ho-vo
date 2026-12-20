@@ -1398,19 +1398,41 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 </div>
               </div>
             </div>
-            {member.vai_tro === 'con_gai' && member.thong_tin_chong?.trim() && (
-              <div
-                className="mt-0.5 pt-0.5 border-t border-sky-200/80 flex items-center gap-1 text-[10px] leading-[14px] text-stone-800"
-                title={`Chồng: ${member.thong_tin_chong.replace(/^Chồng:\s*/i, '')}`}
-              >
-                <span className="font-bold text-sky-900 shrink-0">Chồng:</span>
-                <span className="truncate-vn font-semibold">
-                  {member.thong_tin_chong.replace(/^Chồng:\s*/i, '')}
-                </span>
-              </div>
-            )}
           </div>
           )}
+
+          {/* Chồng của con gái (con_gai): hiển thị cân đối, chữ in hoa đậm ngang bằng dòng vợ của con trai */}
+          {member.vai_tro === 'con_gai' && member.thong_tin_chong?.trim() && (() => {
+            const raw = member.thong_tin_chong.trim().replace(/^Chồng:\s*/i, '').trim();
+            const namePart = raw.split(/\s*(?:\(|—|-|,)\s*/)[0]?.trim() || raw;
+            const husbandName = namePart.toLocaleUpperCase('vi-VN');
+            const yearMatch = raw.match(/\b(1[89]\d{2}|20\d{2})\b/);
+            const birthYear = yearMatch ? Number(yearMatch[1]) : null;
+            const age = birthYear ? new Date().getFullYear() - birthYear : null;
+            return (
+              <div
+                className="border-t border-stone-300/70 rounded px-1 py-0.5 flex items-center gap-1.5 overflow-hidden"
+                style={{ height: birthYear ? 36 : 26 }}
+                title={`Chồng: ${raw}`}
+              >
+                <div className="flex-1 min-w-0">
+                  <div
+                    className="ten-vn font-display font-bold leading-[1.45] pt-px text-stone-900"
+                    style={{ fontSize: fitNameFontSize(husbandName, CARD_WIDTH - 24, 11) }}
+                  >
+                    {husbandName}
+                  </div>
+                  {birthYear && (
+                    <div className="flex items-center justify-between gap-1 text-[10px] leading-[14px] text-stone-600">
+                      <span className="truncate-vn">
+                        Sinh: {birthYear}{age !== null && age >= 0 && age <= 120 ? ` (${age} tuổi)` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Con gái thứ hai gộp chung ô (Vr3): dòng xanh bấm mở chi tiết riêng */}
           {(card.mergedDaughters ?? []).map((d) => (

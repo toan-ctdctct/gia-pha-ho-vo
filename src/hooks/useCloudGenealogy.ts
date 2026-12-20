@@ -12,6 +12,7 @@ import {
   buildMembersFromIntake,
   checkIsCloudAdmin,
   createAnnouncement,
+  deduplicateSameHouseMembers,
   isPrimaryAdminUser,
   publishFamilyState,
   removeAnnouncement,
@@ -52,6 +53,17 @@ export function useCloudGenealogy({
   const [announcements, setAnnouncements] = useState<CloudAnnouncement[]>([]);
   const [submissions, setSubmissions] = useState<CloudIntakeSubmission[]>([]);
   const prevPendingCountRef = useRef<number | null>(null);
+  const lastAutoDedupKeyRef = useRef<string>('');
+  const latestAdminRef = useRef<{ isAdmin: boolean; email: string }>({
+    isAdmin: false,
+    email: '',
+  });
+  const latestSettingsRef = useRef<AppSettings>(settings);
+  latestSettingsRef.current = settings;
+  latestAdminRef.current = {
+    isAdmin: isCloudAdmin,
+    email: cloudUser?.email || cloudUser?.displayName || 'Võ Song Toàn',
+  };
 
   // 1. Lắng nghe trạng thái đăng nhập Google (Firebase Auth)
   useEffect(() => {
@@ -109,13 +121,41 @@ export function useCloudGenealogy({
   }, [setAdminRoleFromCloud, showToast]);
 
   // 2. Lắng nghe dữ liệu gia phả chung & bảng tin dòng họ (public read)
+  const pendingAutoDedupRef = useRef<{
+    key: string;
+    members: Member[];
+    names: string[];
+  } | null>(null);
+
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     const unsubState = subscribeFamilyState(
       (state) => {
         setCloudConnected(true);
         if (state && state.members.length > 0) {
-          applyCloudMembers(state.members, state.settings);
+          const { members: deduped, mergedNames } = deduplicateSameHouseMembers(state.members);
+          applyCloudMembers(deduped, state.settings);
+          if (mergedNames.length > 0) {
+            const key = `${state.updatedAt}:${mergedNames.join('|')}`;
+            if (lastAutoDedupKeyRef.current !== key) {
+              if (latestAdminRef.current.isAdmin) {
+                lastAutoDedupKeyRef.current = key;
+                pendingAutoDedupRef.current = null;
+                void publishFamilyState(
+                  deduped,
+                  latestSettingsRef.current,
+                  latestAdminRef.current.email,
+                ).then(() => {
+                  showToast(
+                    `✅ Đã tự động hợp nhất thẻ trùng tên trong cùng nhà: ${mergedNames.join(', ')}!`,
+                    'success',
+                  );
+                });
+              } else {
+                pendingAutoDedupRef.current = { key, members: deduped, names: mergedNames };
+              }
+            }
+          }
         }
       },
       () => setCloudConnected(false),
@@ -127,7 +167,26 @@ export function useCloudGenealogy({
       unsubState();
       unsubNews();
     };
-  }, [applyCloudMembers]);
+  }, [applyCloudMembers, showToast]);
+
+  // Nếu Firestore tải trước Auth: ngay khi Admin đăng nhập xong thì tự lưu bản đã hợp nhất lên đám mây
+  useEffect(() => {
+    if (!isCloudAdmin || !pendingAutoDedupRef.current) return;
+    const pending = pendingAutoDedupRef.current;
+    if (lastAutoDedupKeyRef.current === pending.key) return;
+    lastAutoDedupKeyRef.current = pending.key;
+    pendingAutoDedupRef.current = null;
+    void publishFamilyState(
+      pending.members,
+      latestSettingsRef.current,
+      latestAdminRef.current.email,
+    ).then(() => {
+      showToast(
+        `✅ Đã tự động hợp nhất thẻ trùng tên trong cùng nhà: ${pending.names.join(', ')}!`,
+        'success',
+      );
+    });
+  }, [isCloudAdmin, showToast]);
 
   const handleGoogleSignIn = useCallback(async () => {
     const res = await signInWithGoogle();
