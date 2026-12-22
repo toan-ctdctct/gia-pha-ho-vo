@@ -428,6 +428,39 @@ export function useCloudGenealogy({
     [isPrimaryAdmin, showToast],
   );
 
+  const handleReapplyAllApproved = useCallback(async () => {
+    if (!isCloudAdmin || !cloudUser) {
+      throw new Error('Vui lòng đăng nhập Google bằng tài khoản Quản trị trước.');
+    }
+    const approved = submissions
+      .filter((s) => s.status === 'approved')
+      .slice()
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    if (approved.length === 0) {
+      showToast('Chưa có phiếu đã duyệt nào để áp dụng lại.', 'info');
+      return;
+    }
+    let current = members;
+    let appliedCount = 0;
+    for (const sub of approved) {
+      try {
+        const parsed = JSON.parse(sub.payloadJson) as IntakeStructuredPayload | ProposalEditPayload;
+        const { mergedMembers } = buildMembersFromIntake(current, parsed);
+        current = mergedMembers;
+        appliedCount += 1;
+      } catch {
+        // Bỏ qua phiếu không parse được JSON
+      }
+    }
+    lastCloudJsonRef.current = JSON.stringify(current);
+    await publishFamilyState(current, settings, cloudUser.email || 'Võ Song Toàn');
+    applyCloudMembers(current);
+    showToast(
+      `✅ Đã áp dụng đồng bộ lại toàn bộ ${appliedCount} phiếu đã duyệt lên phả đồ cho cả họ!`,
+      'success',
+    );
+  }, [applyCloudMembers, cloudUser, isCloudAdmin, members, settings, showToast, submissions]);
+
   const pendingSubmissionCount = submissions.filter((s) => s.status === 'pending').length;
 
   return {
@@ -445,6 +478,7 @@ export function useCloudGenealogy({
     handleSubmitDirectIntake,
     handleSubmitCloudProposal,
     handleApproveSubmission,
+    handleReapplyAllApproved,
     handleRejectSubmission,
     handleCreateAnnouncement,
     handleDeleteAnnouncement,

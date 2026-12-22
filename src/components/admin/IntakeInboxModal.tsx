@@ -20,6 +20,7 @@ interface IntakeInboxModalProps {
   open: boolean;
   submissions: CloudIntakeSubmission[];
   onApprove: (submission: CloudIntakeSubmission, payload: AnyIntakePayload) => Promise<void>;
+  onReapplyAllApproved?: () => Promise<void>;
   onReject: (submission: CloudIntakeSubmission, note: string) => Promise<void>;
   onClose: () => void;
 }
@@ -46,6 +47,7 @@ export const IntakeInboxModal: React.FC<IntakeInboxModalProps> = ({
   open,
   submissions,
   onApprove,
+  onReapplyAllApproved,
   onReject,
   onClose,
 }) => {
@@ -75,7 +77,7 @@ export const IntakeInboxModal: React.FC<IntakeInboxModalProps> = ({
             <Inbox className="w-5 h-5 text-amber-300" />
             <div>
               <h2 className="text-base sm:text-lg font-bold">
-                Hộp Duyệt Phiếu Khai Gia Đình Gửi Về
+                Hộp Duyệt Phiếu Khai &amp; Đề Xuất Sửa
               </h2>
               <p className="text-xs text-amber-100/90">
                 Bấm Chấp nhận để tự động ghép vào cây phả đồ và cập nhật ngay lên điện thoại cả họ
@@ -92,29 +94,56 @@ export const IntakeInboxModal: React.FC<IntakeInboxModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="px-5 py-2.5 bg-white border-b border-stone-200 flex items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => setTab('pending')}
-            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
-              tab === 'pending'
-                ? 'bg-red-800 text-white'
-                : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-            }`}
-          >
-            ⏳ Chờ duyệt ({pendingList.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('done')}
-            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
-              tab === 'done'
-                ? 'bg-red-800 text-white'
-                : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-            }`}
-          >
-            ✅ Đã xử lý ({doneList.length})
-          </button>
+        <div className="px-5 py-2.5 bg-white border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTab('pending')}
+              className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                tab === 'pending'
+                  ? 'bg-red-800 text-white'
+                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+              }`}
+            >
+              ⏳ Chờ duyệt ({pendingList.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('done')}
+              className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                tab === 'done'
+                  ? 'bg-red-800 text-white'
+                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+              }`}
+            >
+              ✅ Đã xử lý ({doneList.length})
+            </button>
+          </div>
+          {tab === 'done' &&
+            onReapplyAllApproved &&
+            doneList.some((s) => s.status === 'approved') && (
+              <button
+                type="button"
+                disabled={busyId !== null}
+                onClick={async () => {
+                  setBusyId('__ALL__');
+                  try {
+                    await onReapplyAllApproved();
+                  } catch (err) {
+                    window.alert(
+                      `Không đồng bộ lại được: ${err instanceof Error ? err.message : 'Lỗi kết nối'}`,
+                    );
+                  } finally {
+                    setBusyId(null);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer disabled:opacity-50"
+              >
+                {busyId === '__ALL__'
+                  ? 'Đang đồng bộ...'
+                  : '⚡ Áp dụng lại TẤT CẢ phiếu đã duyệt vào phả đồ'}
+              </button>
+            )}
         </div>
 
         {/* List */}

@@ -584,7 +584,7 @@ export function buildMembersFromIntake(
 } {
   const working = currentMembers.map((m) => ({ ...m }));
 
-  // Trường hợp 1: Phiếu Đề xuất sửa 1 thành viên (từ nút "Đề xuất sửa" trên thẻ)
+  // Trường hợp 1: Phiếu Đề xuất sửa / thêm 1 thành viên (từ nút "Đề xuất sửa" trên thẻ)
   if (isProposalEditPayload(payload)) {
     const target =
       working.find((m) => m.id === payload.targetId) ??
@@ -613,6 +613,62 @@ export function buildMembersFromIntake(
         matchedFatherName: null,
       };
     }
+    // Nếu chưa có sẵn trên cây (đề xuất thêm mới), tạo thẻ mới từ payload.changes
+    const c = payload.changes || {};
+    const newName = String(c.ho_ten?.new ?? payload.targetName ?? '').trim().toLocaleUpperCase('vi-VN');
+    if (newName) {
+      const existingIds = new Set(working.map((m) => m.id));
+      const newDoi = Math.max(1, Number(c.doi?.new ?? 1) || 1);
+      const newId =
+        payload.targetId && !existingIds.has(payload.targetId)
+          ? payload.targetId
+          : nextIdForDoi(existingIds, newDoi);
+      const vaiTro = (['xuat_dinh', 'vo_dau', 'con_gai'].includes(String(c.vai_tro?.new ?? ''))
+        ? String(c.vai_tro?.new)
+        : 'xuat_dinh') as Member['vai_tro'];
+      const gioiTinh = (String(c.gioi_tinh?.new ?? '') === 'Nu' || vaiTro !== 'xuat_dinh'
+        ? 'Nu'
+        : 'Nam') as Member['gioi_tinh'];
+      working.push({
+        id: newId,
+        ho_ten: newName,
+        vai_tro: vaiTro,
+        gioi_tinh: gioiTinh,
+        doi: newDoi,
+        id_bo: String(c.id_bo?.new ?? '').trim(),
+        id_chong: String(c.id_chong?.new ?? '').trim(),
+        id_me: String(c.id_me?.new ?? '').trim(),
+        thu_tu: Math.max(1, Number(c.thu_tu?.new ?? 1) || 1),
+        trang_thai: String(c.trang_thai?.new ?? '') === 'da_mat' ? 'da_mat' : 'con_song',
+        nam_sinh: String(c.nam_sinh?.new ?? '').trim(),
+        ngay_mat: String(c.ngay_mat?.new ?? '').trim(),
+        ngay_gio_am: String(c.ngay_gio_am?.new ?? '').trim(),
+        thong_tin_chong: String(c.thong_tin_chong?.new ?? '').trim(),
+        nghe_nghiep: String(c.nghe_nghiep?.new ?? '').trim(),
+        noi_cong_tac: String(c.noi_cong_tac?.new ?? '').trim(),
+        hoc_vi: String(c.hoc_vi?.new ?? '').trim(),
+        hoc_ham: String(c.hoc_ham?.new ?? '').trim(),
+        giai_thuong: String(c.giai_thuong?.new ?? '').trim(),
+        so_dien_thoai: String(c.so_dien_thoai?.new ?? '').trim(),
+        dia_chi: String(c.dia_chi?.new ?? '').trim(),
+        ghi_chu: String(c.ghi_chu?.new ?? payload.note ?? '').trim(),
+        chua_xac_minh: false,
+        biet_danh: String(c.biet_danh?.new ?? '').trim(),
+        noi_an_tang: String(c.noi_an_tang?.new ?? '').trim(),
+        link_ban_do: String(c.link_ban_do?.new ?? '').trim(),
+        xac_nhan: 'chua',
+        xac_nhan_boi: '',
+        xac_nhan_luc: '',
+        hien_thi_in: true,
+        version: 1,
+      });
+      return {
+        mergedMembers: deduplicateSameHouseMembers(working).members,
+        addedCount: 1,
+        updatedExistingName: newName,
+        matchedFatherName: null,
+      };
+    }
     return {
       mergedMembers: working,
       addedCount: 0,
@@ -623,13 +679,44 @@ export function buildMembersFromIntake(
 
   const existingIds = new Set(working.map((m) => m.id));
   const fatherNorm = normName(payload.tenBo || '');
-  const matchedFather = fatherNorm
-    ? working.find(
-        (m) =>
-          (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') &&
-          normName(m.ho_ten) === fatherNorm,
-      ) ?? null
-    : null;
+  const motherNorm = normName(payload.tenMe || '');
+  const matchedFather =
+    (fatherNorm
+      ? working.find(
+          (m) =>
+            (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') &&
+            normName(m.ho_ten) === fatherNorm,
+        )
+      : null) ??
+    (motherNorm
+      ? working.find((m) => m.vai_tro === 'con_gai' && normName(m.ho_ten) === motherNorm)
+      : null) ??
+    (fatherNorm
+      ? working.find(
+          (m) =>
+            m.vai_tro === 'con_gai' &&
+            m.thong_tin_chong &&
+            normName(m.thong_tin_chong.split(/\s*(?:\(|—|-|,)\s*/)[0] || '').includes(fatherNorm),
+        )
+      : null) ??
+    null;
+
+  // Cập nhật ngày sinh/mất của Bố/Mẹ đẻ nếu phiếu khai có bổ sung
+  if (matchedFather) {
+    if (matchedFather.vai_tro === 'xuat_dinh') {
+      if (payload.boNgaySinh?.trim()) matchedFather.nam_sinh = payload.boNgaySinh.trim();
+      if (payload.boNgayMat?.trim()) {
+        matchedFather.trang_thai = 'da_mat';
+        matchedFather.ngay_mat = payload.boNgayMat.trim();
+      }
+    } else if (matchedFather.vai_tro === 'con_gai') {
+      if (payload.meNgaySinh?.trim()) matchedFather.nam_sinh = payload.meNgaySinh.trim();
+      if (payload.meNgayMat?.trim()) {
+        matchedFather.trang_thai = 'da_mat';
+        matchedFather.ngay_mat = payload.meNgayMat.trim();
+      }
+    }
+  }
 
   const headNorm = normName(payload.hoTen || '');
   const matchedExistingHead = headNorm

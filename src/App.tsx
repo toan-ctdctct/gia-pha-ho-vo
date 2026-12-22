@@ -904,17 +904,26 @@ export function App() {
             {/* ADMIN EXCLUSIVE CONTROLS (Strictly hidden from Guest & Member!) */}
             {store.role === 'admin' && (
               <>
-                {/* FIFO Approval Queue & Password Config */}
+                {/* FIFO Approval Queue / Cloud Intake Inbox */}
                 <button
                   type="button"
-                  onClick={() => { setApprovalInitialTab('PENDING'); setApprovalModalOpen(true); }}
+                  onClick={() => {
+                    if (!store.isSupabaseConfigured && cloud.isCloudAdmin) {
+                      setIntakeInboxOpen(true);
+                    } else {
+                      setApprovalInitialTab('PENDING');
+                      setApprovalModalOpen(true);
+                    }
+                  }}
                   className="relative px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
-                  title="Phê duyệt hàng chờ FIFO & Đổi mật khẩu"
+                  title="Mở Hộp duyệt phiếu khai & đề xuất sửa"
                 >
                   <Bell className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Duyệt</span>
                   <span className="px-1.5 py-0.2 rounded-full bg-red-900 text-white text-[10px]">
-                    {store.pendingOnly.length + anhChoXoa(store.media).length}
+                    {!store.isSupabaseConfigured && cloud.isCloudAdmin
+                      ? cloud.pendingSubmissionCount
+                      : store.pendingOnly.length + anhChoXoa(store.media).length}
                   </span>
                 </button>
 
@@ -1512,6 +1521,7 @@ export function App() {
         open={intakeInboxOpen}
         submissions={cloud.submissions}
         onApprove={cloud.handleApproveSubmission}
+        onReapplyAllApproved={cloud.handleReapplyAllApproved}
         onReject={cloud.handleRejectSubmission}
         onClose={() => setIntakeInboxOpen(false)}
       />

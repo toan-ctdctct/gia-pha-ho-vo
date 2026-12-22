@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gia-pha-ho-vo-v4';
+const CACHE_NAME = 'gia-pha-ho-vo-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -29,12 +29,16 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Bypass Supabase API & realtime websocket calls
-  if (url.hostname.includes('supabase') || url.hostname.includes('supabase.in')) {
+  // Bypass Supabase & Firebase/Google APIs
+  if (
+    url.hostname.includes('supabase') ||
+    url.hostname.includes('googleapis.com') ||
+    url.hostname.includes('firebase')
+  ) {
     return;
   }
 
-  // Network-first for HTML navigation, stale-while-revalidate for static assets
+  // Network-first for HTML navigation & all same-origin assets (fresh when online, cached when offline)
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -50,15 +54,15 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const fetched = fetch(request)
-          .then((res) => {
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, res.clone()));
-            return res;
-          })
-          .catch(() => cached);
-        return cached || fetched;
-      })
+      fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
