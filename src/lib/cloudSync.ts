@@ -477,12 +477,73 @@ export async function updateIntakeStatus(
   }
 }
 
+export interface ProposalEditPayload {
+  kind: 'proposal_edit';
+  targetId: string;
+  targetName: string;
+  by: string;
+  note: string;
+  changes: Record<string, { old: string; new: string }>;
+}
+
+/** Gửi Đề xuất sửa thông tin 1 thành viên trực tiếp lên Firestore vào Hộp duyệt của Admin. */
+export async function submitProposalToCloud(input: {
+  user: User;
+  targetId: string;
+  targetName: string;
+  by: string;
+  note: string;
+  changes: Record<string, { old: string; new: string }>;
+}): Promise<string> {
+  const path = 'intake_submissions';
+  const lines = [
+    `ĐỀ XUẤT SỬA THÔNG TIN: ${input.targetName} (${input.targetId})`,
+    `Người đề xuất: ${input.by.trim()}`,
+    input.note.trim() ? `Ghi chú: ${input.note.trim()}` : '',
+    '--- Chi tiết thay đổi ---',
+    ...Object.entries(input.changes).map(
+      ([field, delta]) => `• ${field}: "${delta.old || '(trống)'}" → "${delta.new || '(trống)'}"`,
+    ),
+  ].filter(Boolean);
+
+  const payload: ProposalEditPayload = {
+    kind: 'proposal_edit',
+    targetId: input.targetId,
+    targetName: input.targetName,
+    by: input.by.trim(),
+    note: input.note.trim(),
+    changes: input.changes,
+  };
+
+  try {
+    const docRef = await addDoc(collection(db, 'intake_submissions'), {
+      ownerId: input.user.uid,
+      ownerEmail: (input.user.email ?? '').slice(0, 254),
+      status: 'pending',
+      nguoiKhai: input.by.trim().slice(0, 120),
+      sdtNguoiKhai: '',
+      hoTenChuHo: input.targetName.trim().slice(0, 120),
+      tenBo: '',
+      summaryText: lines.join('\n').slice(0, 15000),
+      payloadJson: JSON.stringify(payload).slice(0, 100000),
+      photosJson: '[]',
+      photoCount: 0,
+      createdAt: new Date().toISOString(),
+    });
+    return docRef.id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
 function normName(s: string): string {
   return s
     .trim()
+    .replace(/\([^)]*\)/g, ' ')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/gi, 'd')
+    .replace(/^(?:cu|ong|ba|bac|chu|co|o|duong|anh|chi|em)\s+/i, '')
     .replace(/\s+/g, ' ')
     .toLowerCase();
 }
@@ -502,13 +563,19 @@ function nextIdForDoi(existingIds: Set<string>, doi: number): string {
 }
 
 /**
- * Chuyển một Phiếu khai gia đình đã duyệt thành danh sách Member đã gộp vào phả đồ.
- * Nếu Chủ hộ đã có sẵn trên cây (khớp tên cùng bố hoặc duy nhất trên cây), sẽ TỰ GỘP cập nhật
- * thông tin chồng/vợ/nghề nghiệp/địa chỉ và nối thêm con mới — tránh tạo 2 thẻ trùng nhau.
+ * Chuyển một Phiếu khai gia đình (hoặc Đề xuất sửa) đã duyệt thành danh sách Member đã gộp vào phả đồ.
+ * Nếu Chủ hộ đã có sẵn trên cây, sẽ TỰ GỘP cập nhật toàn bộ thông tin mới (kể cả ghi đè ô đã có sẵn)
+ * và nối thêm con/vợ mới — tránh tạo 2 thẻ trùng nhau.
  */
+function isProposalEditPayload(
+  p: IntakeStructuredPayload | ProposalEditPayload,
+): p is ProposalEditPayload {
+  return 'kind' in p && p.kind === 'proposal_edit';
+}
+
 export function buildMembersFromIntake(
   currentMembers: Member[],
-  payload: IntakeStructuredPayload,
+  payload: IntakeStructuredPayload | ProposalEditPayload,
 ): {
   mergedMembers: Member[];
   addedCount: number;
@@ -516,6 +583,44 @@ export function buildMembersFromIntake(
   matchedFatherName: string | null;
 } {
   const working = currentMembers.map((m) => ({ ...m }));
+
+  // Trường hợp 1: Phiếu Đề xuất sửa 1 thành viên (từ nút "Đề xuất sửa" trên thẻ)
+  if (isProposalEditPayload(payload)) {
+    const target =
+      working.find((m) => m.id === payload.targetId) ??
+      working.find((m) => normName(m.ho_ten) === normName(payload.targetName));
+    if (target) {
+      for (const [field, delta] of Object.entries(payload.changes || {})) {
+        const val = String(delta?.new ?? '').trim();
+        if (field === 'doi' || field === 'thu_tu') {
+          const n = Number(val);
+          if (Number.isFinite(n) && n >= 1) {
+            (target as unknown as Record<string, unknown>)[field] = n;
+          }
+        } else if (field === 'chua_xac_minh') {
+          target.chua_xac_minh = val === '1' || val === 'true';
+        } else if (field === 'ho_ten' && val) {
+          target.ho_ten = val.toLocaleUpperCase('vi-VN');
+        } else if (field in target) {
+          (target as unknown as Record<string, unknown>)[field] = val;
+        }
+      }
+      target.version = (target.version || 1) + 1;
+      return {
+        mergedMembers: deduplicateSameHouseMembers(working).members,
+        addedCount: 0,
+        updatedExistingName: target.ho_ten,
+        matchedFatherName: null,
+      };
+    }
+    return {
+      mergedMembers: working,
+      addedCount: 0,
+      updatedExistingName: null,
+      matchedFatherName: null,
+    };
+  }
+
   const existingIds = new Set(working.map((m) => m.id));
   const fatherNorm = normName(payload.tenBo || '');
   const matchedFather = fatherNorm
@@ -556,7 +661,7 @@ export function buildMembersFromIntake(
   const headNameUpper = payload.hoTen.trim().toLocaleUpperCase('vi-VN');
 
   const formatHusbandInfo = (): string => {
-    const sp = payload.spouses.find((s) => s.hoTen.trim());
+    const sp = (payload.spouses || []).find((s) => s.hoTen.trim());
     if (!sp) return '';
     const parts = [sp.hoTen.trim().toLocaleUpperCase('vi-VN')];
     if (sp.namSinh.trim()) parts.push(`(sinh ${sp.namSinh.trim()})`);
@@ -582,7 +687,7 @@ export function buildMembersFromIntake(
     headId = matchedExistingHead.id;
     const husbandStr = !headIsMale ? formatHusbandInfo() : '';
     if (husbandStr) matchedExistingHead.thong_tin_chong = husbandStr;
-    if (payload.namSinh.trim() && !matchedExistingHead.nam_sinh) {
+    if (payload.namSinh.trim()) {
       matchedExistingHead.nam_sinh = payload.namSinh.trim();
     }
     if (payload.trangThai === 'da_mat') {
@@ -593,13 +698,16 @@ export function buildMembersFromIntake(
     }
     if (payload.ngheNghiep.trim()) matchedExistingHead.nghe_nghiep = payload.ngheNghiep.trim();
     if (payload.diaChi.trim()) matchedExistingHead.dia_chi = payload.diaChi.trim();
-    if (payload.sdtNguoiKhai.trim() && !matchedExistingHead.so_dien_thoai) {
+    if (payload.sdtNguoiKhai.trim()) {
       matchedExistingHead.so_dien_thoai = payload.sdtNguoiKhai.trim();
     }
     if (payload.ghiChuChung.trim()) {
-      matchedExistingHead.ghi_chu = matchedExistingHead.ghi_chu
-        ? `${matchedExistingHead.ghi_chu} | ${payload.ghiChuChung.trim()}`
-        : payload.ghiChuChung.trim();
+      const note = payload.ghiChuChung.trim();
+      if (!matchedExistingHead.ghi_chu) {
+        matchedExistingHead.ghi_chu = note;
+      } else if (!matchedExistingHead.ghi_chu.toLowerCase().includes(note.toLowerCase())) {
+        matchedExistingHead.ghi_chu = `${matchedExistingHead.ghi_chu} | ${note}`;
+      }
     }
     matchedExistingHead.version = (matchedExistingHead.version || 1) + 1;
   } else {
@@ -655,8 +763,13 @@ export function buildMembersFromIntake(
         (m) => m.vai_tro === 'vo_dau' && m.id_chong === headId && normName(m.ho_ten) === sNorm,
       );
       if (existingWife) {
-        if (s.namSinh.trim() && !existingWife.nam_sinh) existingWife.nam_sinh = s.namSinh.trim();
-        if (s.ghiChu.trim() && !existingWife.ghi_chu) existingWife.ghi_chu = s.ghiChu.trim();
+        if (s.namSinh.trim()) existingWife.nam_sinh = s.namSinh.trim();
+        if (s.trangThai === 'da_mat') {
+          existingWife.trang_thai = 'da_mat';
+          if (s.namMat.trim()) existingWife.ngay_mat = s.namMat.trim();
+          if (s.ngayGioAm.trim()) existingWife.ngay_gio_am = s.ngayGioAm.trim();
+        }
+        if (s.ghiChu.trim()) existingWife.ghi_chu = s.ghiChu.trim();
         if (!firstWifeId) firstWifeId = existingWife.id;
         return;
       }
@@ -695,7 +808,7 @@ export function buildMembersFromIntake(
   }
 
   // Các con & Con dâu / Con rể
-  const validChildren = payload.children.filter((c) => c.hoTen.trim());
+  const validChildren = (payload.children || []).filter((c) => c.hoTen.trim());
   let existingChildCount = working.filter((m) => m.id_bo === headId).length;
   validChildren.forEach((c) => {
     const childDoi = headDoi + 1;
@@ -712,9 +825,13 @@ export function buildMembersFromIntake(
     let childId: string;
     if (existingChild) {
       childId = existingChild.id;
-      if (c.namSinh.trim() && !existingChild.nam_sinh) existingChild.nam_sinh = c.namSinh.trim();
+      if (c.namSinh.trim()) existingChild.nam_sinh = c.namSinh.trim();
+      if (c.trangThai === 'da_mat') {
+        existingChild.trang_thai = 'da_mat';
+        if (c.ngayGioAm.trim()) existingChild.ngay_gio_am = c.ngayGioAm.trim();
+      }
       if (childHusbandStr) existingChild.thong_tin_chong = childHusbandStr;
-      if (c.voChongVaGhiChu.trim() && !existingChild.ghi_chu) {
+      if (c.voChongVaGhiChu.trim()) {
         existingChild.ghi_chu = c.voChongVaGhiChu.trim();
       }
     } else {

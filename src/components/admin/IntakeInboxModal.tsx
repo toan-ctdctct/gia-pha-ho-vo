@@ -11,12 +11,15 @@ import type {
   CloudIntakeSubmission,
   CompressedPhoto,
   IntakeStructuredPayload,
+  ProposalEditPayload,
 } from '../../lib/cloudSync';
+
+type AnyIntakePayload = IntakeStructuredPayload | ProposalEditPayload;
 
 interface IntakeInboxModalProps {
   open: boolean;
   submissions: CloudIntakeSubmission[];
-  onApprove: (submission: CloudIntakeSubmission, payload: IntakeStructuredPayload) => Promise<void>;
+  onApprove: (submission: CloudIntakeSubmission, payload: AnyIntakePayload) => Promise<void>;
   onReject: (submission: CloudIntakeSubmission, note: string) => Promise<void>;
   onClose: () => void;
 }
@@ -31,9 +34,9 @@ function parsePhotos(photosJson?: string): CompressedPhoto[] {
   }
 }
 
-function parsePayload(payloadJson: string): IntakeStructuredPayload | null {
+function parsePayload(payloadJson: string): AnyIntakePayload | null {
   try {
-    return JSON.parse(payloadJson) as IntakeStructuredPayload;
+    return JSON.parse(payloadJson) as AnyIntakePayload;
   } catch {
     return null;
   }
@@ -206,6 +209,10 @@ export const IntakeInboxModal: React.FC<IntakeInboxModalProps> = ({
                           setBusyId(sub.id);
                           try {
                             await onApprove(sub, payload);
+                          } catch (err) {
+                            window.alert(
+                              `Không cập nhật được phiếu: ${err instanceof Error ? err.message : 'Lỗi kết nối Firestore'}`,
+                            );
                           } finally {
                             setBusyId(null);
                           }
@@ -223,6 +230,10 @@ export const IntakeInboxModal: React.FC<IntakeInboxModalProps> = ({
                           setBusyId(sub.id);
                           try {
                             await onReject(sub, reason);
+                          } catch (err) {
+                            window.alert(
+                              `Không từ chối được phiếu: ${err instanceof Error ? err.message : 'Lỗi kết nối'}`,
+                            );
                           } finally {
                             setBusyId(null);
                           }
@@ -230,6 +241,32 @@ export const IntakeInboxModal: React.FC<IntakeInboxModalProps> = ({
                         className="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 border border-rose-300 text-rose-800 font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <XCircle className="w-4 h-4" /> Từ chối
+                      </button>
+                    </div>
+                  )}
+                  {sub.status === 'approved' && payload && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-100">
+                      <span className="text-[11px] text-emerald-800">
+                        {sub.reviewNote || 'Đã chấp nhận.'}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={async () => {
+                          setBusyId(sub.id);
+                          try {
+                            await onApprove(sub, payload);
+                          } catch (err) {
+                            window.alert(
+                              `Không áp dụng lại được: ${err instanceof Error ? err.message : 'Lỗi kết nối'}`,
+                            );
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                      >
+                        {isBusy ? 'Đang cập nhật...' : '↻ Áp dụng lại vào phả đồ'}
                       </button>
                     </div>
                   )}

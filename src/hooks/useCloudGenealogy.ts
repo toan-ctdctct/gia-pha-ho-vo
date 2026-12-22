@@ -18,6 +18,7 @@ import {
   removeAnnouncement,
   removeCoAdmin,
   submitIntakeToCloud,
+  submitProposalToCloud,
   subscribeAnnouncements,
   subscribeCoAdmins,
   subscribeFamilyState,
@@ -28,6 +29,7 @@ import {
   type CloudCoAdmin,
   type CloudIntakeSubmission,
   type IntakeStructuredPayload,
+  type ProposalEditPayload,
 } from '../lib/cloudSync';
 
 interface UseCloudGenealogyOptions {
@@ -126,14 +128,18 @@ export function useCloudGenealogy({
     members: Member[];
     names: string[];
   } | null>(null);
+  const lastCloudJsonRef = useRef<string>('');
+  const hasLoadedCloudOnceRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     const unsubState = subscribeFamilyState(
       (state) => {
         setCloudConnected(true);
+        hasLoadedCloudOnceRef.current = true;
         if (state && state.members.length > 0) {
           const { members: deduped, mergedNames } = deduplicateSameHouseMembers(state.members);
+          lastCloudJsonRef.current = JSON.stringify(deduped);
           applyCloudMembers(deduped, state.settings);
           if (mergedNames.length > 0) {
             const key = `${state.updatedAt}:${mergedNames.join('|')}`;
@@ -176,6 +182,7 @@ export function useCloudGenealogy({
     if (lastAutoDedupKeyRef.current === pending.key) return;
     lastAutoDedupKeyRef.current = pending.key;
     pendingAutoDedupRef.current = null;
+    lastCloudJsonRef.current = JSON.stringify(pending.members);
     void publishFamilyState(
       pending.members,
       latestSettingsRef.current,
@@ -187,6 +194,25 @@ export function useCloudGenealogy({
       );
     });
   }, [isCloudAdmin, showToast]);
+
+  // Tự động đồng bộ mọi thay đổi của Admin (Sửa trực tiếp, Xóa, Duyệt cục bộ, Sửa & Nối...) lên Firestore
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isCloudAdmin || !hasLoadedCloudOnceRef.current) return;
+    if (members.length === 0) return;
+    const serialized = JSON.stringify(members);
+    if (serialized === lastCloudJsonRef.current) return;
+    const timer = window.setTimeout(() => {
+      lastCloudJsonRef.current = serialized;
+      void publishFamilyState(
+        members,
+        latestSettingsRef.current,
+        latestAdminRef.current.email,
+      ).catch((err) => {
+        console.warn('Auto-sync to Firestore failed:', err);
+      });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [isCloudAdmin, members]);
 
   const handleGoogleSignIn = useCallback(async () => {
     const res = await signInWithGoogle();
@@ -270,9 +296,54 @@ export function useCloudGenealogy({
     [cloudUser, showToast],
   );
 
+  const handleSubmitCloudProposal = useCallback(
+    async (input: {
+      targetId: string;
+      targetName: string;
+      by: string;
+      note: string;
+      changes: Record<string, { old: string; new: string }>;
+    }): Promise<boolean> => {
+      if (!isFirebaseConfigured) return false;
+      let user = cloudUser ?? auth.currentUser;
+      if (!user) {
+        const res = await signInWithGoogle();
+        if (!res.user) {
+          showToast(
+            res.errorMessage ||
+              'Cần đăng nhập Google (1 chạm) để gửi đề xuất sửa trực tiếp về cho Admin.',
+            'error',
+          );
+          return false;
+        }
+        user = res.user;
+      }
+      try {
+        await submitProposalToCloud({ user, ...input });
+        showToast(
+          '✅ Đã gửi đề xuất sửa trực tiếp về Hộp duyệt của Admin Võ Song Toàn!',
+          'success',
+        );
+        return true;
+      } catch (err) {
+        showToast(
+          `Không gửi được đề xuất lên đám mây (${err instanceof Error ? err.message : 'lỗi mạng'}).`,
+          'error',
+        );
+        return false;
+      }
+    },
+    [cloudUser, showToast],
+  );
+
   const handleApproveSubmission = useCallback(
-    async (sub: CloudIntakeSubmission, payload: IntakeStructuredPayload) => {
-      if (!isCloudAdmin || !cloudUser) return;
+    async (
+      sub: CloudIntakeSubmission,
+      payload: IntakeStructuredPayload | ProposalEditPayload,
+    ) => {
+      if (!isCloudAdmin || !cloudUser) {
+        throw new Error('Vui lòng đăng nhập Google bằng tài khoản Quản trị trước khi duyệt.');
+      }
       const { mergedMembers, addedCount, updatedExistingName, matchedFatherName } =
         buildMembersFromIntake(members, payload);
       await publishFamilyState(
@@ -281,7 +352,9 @@ export function useCloudGenealogy({
         cloudUser.email || 'Võ Song Toàn',
       );
       const summaryMsg = updatedExistingName
-        ? `Đã cập nhật vào thẻ ${updatedExistingName} & thêm ${addedCount} thành viên mới.`
+        ? addedCount > 0
+          ? `Đã cập nhật vào thẻ ${updatedExistingName} & thêm ${addedCount} thành viên mới.`
+          : `Đã cập nhật thông tin mới vào thẻ ${updatedExistingName} cho cả dòng họ.`
         : matchedFatherName
           ? `Đã ghép ${addedCount} người dưới nhánh bố ${matchedFatherName}.`
           : `Đã thêm ${addedCount} người (chưa khớp tên bố sẵn có — có thể nối nhánh trong Sửa & Nối).`;
@@ -370,6 +443,7 @@ export function useCloudGenealogy({
     handleCloudSignOut,
     publishNow,
     handleSubmitDirectIntake,
+    handleSubmitCloudProposal,
     handleApproveSubmission,
     handleRejectSubmission,
     handleCreateAnnouncement,

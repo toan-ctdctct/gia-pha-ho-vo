@@ -1609,7 +1609,20 @@ export function App() {
         role={store.role}
         onLoginPassword={store.loginWithPassword}
         generateNextMemberId={store.generateNextMemberId}
-        onSubmitProposal={store.submitPendingRequest}
+        onSubmitProposal={async (params) => {
+          if (!store.isSupabaseConfigured && params.targetId) {
+            const target = store.members.find((m) => m.id === params.targetId);
+            const sent = await cloud.handleSubmitCloudProposal({
+              targetId: params.targetId,
+              targetName: target?.ho_ten ?? params.targetId,
+              by: params.by,
+              note: params.note,
+              changes: params.changes as Record<string, { old: string; new: string }>,
+            });
+            if (sent) return true;
+          }
+          return store.submitPendingRequest(params);
+        }}
         onClose={() => setProposalState({ open: false, member: null, mode: 'edit' })}
         startWithAdd={proposalState.startWithAdd === true}
         onSubmitted={(member) => {
